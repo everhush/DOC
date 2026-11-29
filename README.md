@@ -96,3 +96,7 @@ Use `--backend=auto` for automatic CPU/GPU placement in a GPU-enabled build, or 
 ## License
 
 Research and documentation are licensed under CC BY 4.0. Original software is additionally available under Apache-2.0. See [LICENSE](LICENSE), [LICENSE-APACHE](LICENSE-APACHE) and [NOTICE](NOTICE). Third-party material retains its applicable terms.
+
+## GSoC 2027 MVP submissions
+
+Submit a pull request to the [`mvp-gsoc-2027` branch](https://github.com/everhush/DOC/tree/mvp-gsoc-2027/MVP), placing independent work under `MVP/<GitHub username>/`. Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://everhush.vercel.app/ideas/gsoc/2027). Do not submit MVPs against the default development branch.
