@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PDF=${1:-preprint-model/dependency-oriented-computation.pdf}
+PDF=${1:-model/dependency-oriented-computation.pdf}
 if [[ ! -s "$PDF" ]]; then
   echo "PDF preflight failed: missing or empty $PDF" >&2
   exit 1
@@ -22,7 +22,7 @@ INFO=$(pdfinfo "$PDF")
 PAGES=$(printf '%s\n' "$INFO" | awk '/^Pages:/ {print $2}')
 SIZE=$(printf '%s\n' "$INFO" | awk -F: '/^Page size:/ {sub(/^[[:space:]]+/,"",$2); print $2}')
 [[ "$PAGES" =~ ^[0-9]+$ ]] || { echo "PDF preflight failed: invalid page count" >&2; exit 1; }
-(( PAGES >= 20 )) || { echo "PDF preflight failed: unexpectedly short manuscript ($PAGES pages)" >&2; exit 1; }
+(( PAGES >= 20 )) || { echo "PDF preflight failed: unexpectedly short model ($PAGES pages)" >&2; exit 1; }
 printf '%s\n' "$SIZE" | grep -qi 'A4' || {
   echo "PDF preflight failed: expected A4 page size, got: $SIZE" >&2
   exit 1
@@ -42,7 +42,7 @@ if command -v pdffonts >/dev/null 2>&1; then
   fi
 fi
 
-# Paper graphics are required to remain native Typst vectors. A raster page render
+# Model graphics are required to remain native Typst vectors. A raster page render
 # is a CI inspection artifact; the PDF itself must not embed image XObjects.
 if command -v pdfimages >/dev/null 2>&1; then
   if pdfimages -list "$PDF" 2>/dev/null | tail -n +3 | grep -Eq '^[[:space:]]*[0-9]+'; then

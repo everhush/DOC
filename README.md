@@ -90,7 +90,7 @@ Use `--backend=auto` for automatic CPU/GPU placement in a GPU-enabled build, or 
 ## Learn more
 
 - [DOC language and general-purpose programs](docs/GENERAL-PURPOSE-PROGRAMS.md)
-- [Computation model and research preprint](preprint-model/dependency-oriented-computation.typ)
+- [Computation model and semantics](model/dependency-oriented-computation.typ)
 - [Report an issue](https://github.com/everhush/DOC/issues)
 
 ## License

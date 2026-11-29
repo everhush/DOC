@@ -5,12 +5,12 @@
 **/__pycache__/
 *.pyc
 *.pyo
-preprint-model/*.png
-preprint-model/*.svg
-/preprint-model/dependency-oriented-computation.pdf
+model/*.png
+model/*.svg
+/model/dependency-oriented-computation.pdf
 /runtime-rust/target/
 /runtime-rust/Cargo.lock
 /validation-logs/
 local-evidence/release/*.tar.gz
 
-/manuscript-output/
+/model-output/

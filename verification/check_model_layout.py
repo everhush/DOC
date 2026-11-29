@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 NS = "{http://www.w3.org/1999/xhtml}"
 ROOT = Path(sys.argv[1])
-for name in ("preprint-model",):
+for name in ("dependency-oriented-computation",):
     pdf = ROOT / (name + ".pdf")
     if not pdf.is_file() or not pdf.stat().st_size:
         raise ValueError(f"{name}: missing PDF")
@@ -46,4 +46,4 @@ for name in ("preprint-model",):
             min_margin = min(min_margin, x0, y0, w-x1, h-y1)
             words_total += 1
     print(f"{name}: PASS; {count} A4 pages; {words_total} words; {len(fonts)} embedded font entries; minimum text-to-page-edge margin {min_margin:.2f} pt")
-print("Automated preflight only: inspect all rendered pages for overlap, overflow, legibility, figures, equations, captions, and consistency; record the exact reviewed PDF digests in issue #14.")
+print("Automated preflight only: inspect all rendered pages for overlap, overflow, legibility, figures, equations, captions, and consistency; record the exact reviewed PDF digest.")
