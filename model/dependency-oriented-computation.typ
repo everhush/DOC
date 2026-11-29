@@ -1044,25 +1044,123 @@ Tests cover compiler reproduction, typed inputs, repair and demand, numerical ag
 
 == Measured performance <sec:native-evidence>
 
-Measurements at source revision `dbead7725a12cadf1bcca0861f3f7dc1bd141c20` cover addition, polynomial evaluation, a 32-step modular map, staged sorting and staged reduction. Independent numerical calculations check the outputs. Inputs determine the number of logical computations; application code does not specify worker counts.
+The native realization is evaluated along three distinct dimensions: work avoided by dependency repair, execution time under different resource choices, and preservation of application behavior across those choices. The experiments below use DOC-emitted computations with independent numerical or replay checks. The timing comparisons are paired within each experiment; they do not equate different hosts, workload sizes or measurement boundaries.
+
+=== Selective recomputation
+
+A reduction graph with 2,048 input states and 4,095 derived states demonstrates how a retained valuation reduces repeated work. This experiment uses compiler-emitted definitions assembled into a finite graph. Updating only a few input values leaves most definitions outside the repair episode. The numbers count actual derived evaluations, not input writes or elapsed time.
 
 #figure(
   table(
-    columns: (1.8fr, 1.1fr, 1.65fr, 1fr),
-    table.header([*Workload (lanes)*], [*One CPU worker (ms)*], [*CPU and GPU available (ms)*], [*Speedup*]),
-    [Polynomial (65,536)], [4.71891], [1.64837], [2.86$times$],
-    [Modular map (65,536)], [25.82852], [2.02320], [12.77$times$],
-    [Modular map (262,144)], [102.50870], [7.74803], [13.23$times$],
-    [Staged sort (65,536)], [932.42641], [405.17531], [2.30$times$],
-    [Staged reduction (65,536)], [3.56427], [4.13549], [0.86$times$],
-    [Addition (64)], [0.00364], [0.22635], [0.016$times$],
+    columns: (1.7fr, 1.2fr, 1.4fr),
+    table.header([*Changed inputs*], [*Derived evaluations*], [*Fewer evaluations*]),
+    [Initial evaluation], [4,095], [—],
+    [1], [12], [99.7%],
+    [8], [23], [99.4%],
+    [64], [132], [96.8%],
+    [512], [1,007], [75.4%],
+    [2,048], [4,038], [1.4%],
   ),
-  caption: [Representative median times after the initial round. The comparison is between one CPU worker and execution with CPU and GPU resources available. Availability does not imply that both devices execute every operation. Speedup is the one-worker time divided by the second measurement.],
-) <tab:native-physical>
+  caption: [Work selected during initial evaluation and subsequent input batches in the reduction graph. The last column is relative to complete evaluation of all 4,095 derived states.],
+) <tab:native-repair>
 
-The experiment used up to four host CPU workers and one selected NVIDIA Tesla T4. Each configuration used three fresh processes with repeated rounds or epochs. Timings exclude the initial round and device startup, but include input ingress, evaluation and publication; staged algorithms exclude separately measured host orchestration. Family, modular-map and sort or reduction settings have 15, 12 and 3 warm samples respectively. These medians describe the samples, not a population estimate. The complete experiment spans 19 workload sizes, 1,827 numerical observations, 399 processes, 114 physical sessions and 4,374 GPU scaling dispatches. The largest family has 4,194,304 logical members, not that many simultaneous hardware threads.
+For the one-input update only 12 of 4,095 definitions are evaluated, avoiding 99.7% of the evaluations in the cold baseline. This is a reduction in logical work, not an assertion of a proportional latency improvement. Equality cutoff can also stop propagation when a recomputed value is unchanged. Dense changes can approach the cost of full reevaluation.
 
-Large or expensive independent computations can benefit from acceleration. Small additions and reductions may instead be slower than execution on one CPU worker. The measurements do not establish optimal scheduling, universal speedup, multi-device scaling or distributed throughput.
+=== Native CPU parallelism
+
+The integrated prime-counting program evaluates forty overlapping, independently evaluated trial-division intervals of 25,000 candidates each and combines their counts through 39 reduction definitions. Its 119 states contain 79 derived definitions; the evaluated reduction has seven ready frontiers and yields 76,216. The program's numerical work is emitted by the native DOC compiler, and application definitions do not prescribe workers or synchronization.
+
+#figure(
+  table(
+    columns: (1.1fr, 1.35fr, 1.15fr, 1.3fr),
+    table.header([*Workers*], [*Mean time (ms)*], [*Speedup*], [*Efficiency*]),
+    [1], [3151.59], [1.000$times$], [100.0%],
+    [2], [1653.66], [1.906$times$], [95.3%],
+    [3], [1213.66], [2.597$times$], [86.6%],
+    [4], [935.75], [3.368$times$], [84.2%],
+    [Auto (4)], [974.85], [3.233$times$], [80.8%],
+  ),
+  caption: [Integrated prime computation with one to four granted CPU workers, ten fresh executions per setting. Speedup is relative to one worker; efficiency divides speedup by the worker count.],
+) <tab:native-prime>
+
+Explicit four-worker execution achieves 3.368 times the serial throughput for fixed work, corresponding to 84.2% parallel efficiency. Automatic execution selects four workers and achieves 3.233 times speedup. A separate production experiment with two available CPU workers and ten repetitions per setting records median times of 2,083.876 ms (one worker), 1,196.414 ms (two workers), and 1,196.991 ms (automatic). Automatic selection thus achieves 1.741 times speedup and 87.0% efficiency in that environment, closely matching explicit two-worker execution. Means from the four-worker experiment and medians from the two-worker experiment are not combined.
+
+Other large dependency graphs exercise different work densities. The reduction graph above and the following large-graph measurements use compiler-emitted numerical definitions assembled by a restricted experimental linker; they do not establish unrestricted monolithic compilation. Across 15 scenarios, 90 executions preserve the independently checked numerical results and evaluation counts.
+
+#figure(
+  table(
+    columns: (1.9fr, 1.1fr, 1.1fr, 0.9fr),
+    table.header([*Workload*], [*Serial (ms)*], [*Auto CPU (ms)*], [*Speedup*]),
+    [Cold reduction], [3530.710], [912.320], [3.870$times$],
+    [Reduction: 2,048 changes], [3511.245], [888.667], [3.951$times$],
+    [Financial: 1,024 changes], [84.335], [25.720], [3.279$times$],
+    [Dense inexpensive work], [72.046], [69.012], [1.044$times$],
+    [Sorting: 512 changes], [5.012], [5.200], [0.964$times$],
+    [Reduction: one change], [1.916], [1.927], [0.994$times$],
+  ),
+  caption: [Representative timings from the same partitioned-graph experiment. Each scenario and setting has three repetitions.],
+) <tab:native-graphs>
+
+The large reduction and financial graph benefit substantially from parallel execution. Dense inexpensive work, small sorting updates and sparse repair offer limited speedup or expose scheduling overhead. The number of actual workers is not specified for these particular timings, so no worker-efficiency percentage is assigned.
+
+=== Physical CPU and GPU execution
+
+The physical experiment uses four available CPU workers and one selected NVIDIA Tesla T4. Addition and polynomial evaluation operate on runtime-sized integer families; the modular map performs 32 sequential modular steps within each independent member. Staged sorting and reduction use dependent stages of independent operations. Each configuration has three fresh processes. Warm epoch or epoch-sum medians include input ingress, evaluation and publication, but exclude initial rounds, device startup, independent numerical checking and separately measured host orchestration for staged algorithms. Automatic CPU uses available CPU workers; automatic backend can select eligible GPU work. A selected GPU does not imply that both device types execute every operation.
+
+#block[
+  #set text(size: 8.4pt)
+  #set table(inset: 3pt)
+  #figure(
+    table(
+      columns: (1.1fr, 0.95fr, 1fr, 1fr, 1fr, 1fr, 0.8fr),
+      table.header([*Workload*], [*Lanes*], [*CPU 1*], [*Auto CPU*], [*GPU*], [*Auto*], [*Speedup*]),
+      [Addition], [64], [0.00368], [0.13895], [0.21324], [0.21265], [0.017$times$],
+      [Addition], [1,048,576], [41.66639], [33.40959], [36.03025], [36.97335], [1.13$times$],
+      [Addition], [4,194,304], [235.52232], [190.95026], [229.16563], [226.49314], [1.04$times$],
+      [Polynomial], [65,536], [4.79097], [3.16040], [1.69324], [1.62024], [2.96$times$],
+      [Polynomial], [1,048,576], [83.49648], [52.04590], [28.26764], [28.46458], [2.93$times$],
+      [Polynomial], [4,194,304], [382.01030], [249.54002], [194.51110], [197.44213], [1.93$times$],
+      [Modular map], [262,144], [113.47645], [65.97702], [7.80232], [7.54800], [15.03$times$],
+      [Sort], [65,536], [934.97618], [578.18701], [391.68411], [393.16476], [2.38$times$],
+      [Reduction], [65,536], [3.91482], [4.29413], [5.83556], [4.39542], [0.89$times$],
+    ),
+    caption: [Physical Tesla T4 warm median times in milliseconds. Speedup compares automatic backend with one CPU worker. All entries are from one measurement campaign.],
+  ) <tab:native-physical>
+]
+
+The 262,144-member modular map achieves 15.03 times speedup relative to one CPU worker and 8.74 times speedup relative to automatic CPU execution. A separate measurement campaign with the same computational implementation records 13.23 times automatic-backend speedup on that workload (102.50870 ms versus 7.74803 ms), and 2.30 times on the 65,536-member staged sort (932.42641 ms versus 405.17531 ms). Each campaign covers 19 workload sizes, 399 processes, 1,827 numerical observations, 114 physical device sessions and 4,374 physical scaling dispatches. The warm sample counts per setting are 15 for families, 12 for the modular map, and three for staged sorting or reduction. The largest admitted family has 4,194,304 logical members. Dispatch geometry is chosen from the available device limits: 65,535 workgroups of 64 invocations with grid-stride coverage. Logical members are not simultaneous hardware threads.
+
+Increasing polynomial extent from 64 to 4,096 members increases measured end-to-end throughput by 40.26 times and dispatch-wall throughput by 47.65 times in the physical experiment summarized above. Relative to proportional 64-fold throughput growth, these are 62.9% and 74.5% scaling efficiency. This measures throughput scaling, not hardware occupancy or CPU-core efficiency. An additional physical family experiment covers 14,960 epoch observations and 6,120 dispatches across 11 extents from 1 to 4,096; it also exposes the overhead of accelerating cheap additions.
+
+These observations show the benefit of coarse independent work and the limits of automatic placement. Small additions and staged reductions can be slower than serial CPU execution. Device initialization and transfers impose additional costs on short-lived programs.
+
+=== Stateful application execution and resource lifetime
+
+Two small DOC-authored games exercise changing state across epochs, movement, collision, scoring, entity creation and removal, and automatic placement of eligible independent computations. Separate graphics checks of the 3D application exercise DOC-generated vertex and fragment computations, physical offscreen rendering and depth and lighting checks; these are distinct from compute scheduling. The CPU-only and automatic modes use the same application definitions and yield matching typed replay observations.
+
+#figure(
+  table(
+    columns: (2.05fr, 1fr, 1fr),
+    table.header([*Measurement*], [*2D game*], [*3D game*]),
+    [Verified replay epochs], [16], [17],
+    [GPU-computed logical members], [876], [878],
+    [Concurrent CPU/GPU frontiers], [5], [5],
+    [Physical compute dispatches], [11], [11],
+    [CPU replay (ms)], [7.086], [7.655],
+    [Automatic replay (ms)], [492.304], [432.970],
+    [Device opening (ms)], [383.996], [333.876],
+    [Warm dispatch (ms)], [0.211], [0.220],
+    [CPU/GPU replay agreement], [Pass], [Pass],
+    [Failed-epoch rollback], [Pass], [Pass],
+  ),
+  caption: [Native game replays on physical Tesla T4 hardware. Replay and device-open values are fresh-process medians; warm dispatch values are medians of the process dispatch medians. These are compute/replay measurements, not frame-rate or isolated kernel measurements.],
+) <tab:native-games>
+
+Independent CPU and GPU work executes concurrently within the same ready frontier without application-authored placement instructions. For these small applications, the full automatic replay is slower because startup and dispatch costs dominate. Injected failure rejects an incomplete successor epoch rather than publishing a partially computed game state.
+
+Resource tests additionally exercise million-element inputs, bounded allocation, allocation failures at 66 update and 33 snapshot ordinals, 128 graph replacements with stalled readers, device loss and completion-based retirement. The tested ownership paths finish with zero live owned regions; this is a bounded lifecycle result rather than a universal memory-use or safety guarantee. In a separate physical polynomial experiment with 4,194,304 members, the measured peak owned-region bytes are 167,772,400 for one CPU worker and 134,217,920 for automatic backend selection. Median process peak resident memory is respectively 176,968 and 507,852 KiB: the automatic process uses more resident memory despite lower peak owned-region bytes. Resident memory includes provider overhead and does not measure device memory.
+
+The measured advantages concern dependency-local repair, resource-independent authorship and available parallel work. No experiment establishes universally profitable placement, optimal scheduling, multi-device scaling or distributed throughput.
 
 = Limitations
 
