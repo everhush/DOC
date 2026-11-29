@@ -1,2 +1,0 @@
-effect a: int = read("C:/private/secret.txt")
-derive answer: bool (a) = eq(a,a)

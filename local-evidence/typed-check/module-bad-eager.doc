@@ -1,2 +1,0 @@
-import module-eager.doc
-source a: int = 1
