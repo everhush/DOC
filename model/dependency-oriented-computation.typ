@@ -1199,9 +1199,7 @@ Incremental dataflow systems occupy a richer iteration/distribution point in the
   ) <tab:related-comparison>
 ]
 
-Static differentiation takes a different route by deriving change functions for higher-order programs @cai2014; materialized-view maintenance derives incremental updates for database views @blakeley1986; and spreadsheet systems provide a familiar dependency-maintained interface, with recent work on scalable incremental spreadsheet applications @hadar2023. These approaches reinforce the model's narrower positioning: DOC contributes neither a new general change calculus nor a domain-specific optimal incremental algorithm.
-
-Persistent incremental traces also create storage-management problems. Hammer and Acar study memory management specifically for self-adjusting computation @hammer2008memory. DOC's logical-availability contract is intentionally less prescriptive: it states what must remain observable or reconstructible, while reclamation strategy belongs to a conforming realization. Minsky's counter-machine model supplies the classical universality basis used only for the forward recurrence construction @minsky1967.
+DOC's logical-availability contract specifies what must remain observable or reconstructible, while the reclamation strategy belongs to a conforming realization.
 
 DOC's defining combination is a declared persistent dependency graph, retained values, a temporary set of repair obligations, and a repair rule that identifies independent ready computations. The finite proof establishes what all legal maximal schedules have in common; the extensions and measurements have separate assumptions and limits. The experiments in @sec:validation test bounded behavior, not superiority over specialized incremental systems.
 
