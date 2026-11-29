@@ -173,26 +173,26 @@
 #v(20pt)
 
 #abstract-box([
-Long-lived programs such as compilers, build systems, maintained queries, and simulations repeatedly recompute after small changes. *Dependency-Oriented Computation* (DOC) defines a semantics in which the persistent program state is an explicit finite graph of typed logical states and local definitions. For the finite kernel, a program is $G=(S,Delta)$ and a repair configuration is $Q=(nu,A)$: $nu$ is the retained valuation and $A$ is the transient set of derived states that may require reconsideration after a source update.
+*Dependency-Oriented Computation* (DOC) is a computational model for programs whose inputs change over time. A program declares typed states, the values they depend on, and how to compute them. The same dependency graph determines what may need recomputation and which computations can run independently.
 
-A derived state $d$ has an ordered premise sequence $P_d$ and a pure, total, deterministic transformation $f_d$. A repair transition selects any nonempty subset of the dependency-minimal active frontier, evaluates every selected definition from one settled pre-valuation, and atomically publishes the changed conclusions. A sound equality predicate may stop propagation when a recomputed value equals the retained value; an always-false predicate remains correct and simply performs more work.
+*Implicit, autonomous parallelism.* The programmer expresses dependencies rather than threads, synchronization or device assignments. DOC identifies independent computations that are ready to run, allowing the runtime to execute them concurrently across available resources, including CPUs and GPUs. Independence permits parallel execution but does not require it.
 
-For finite acyclic programs, the results below establish termination of every legal repair schedule, uniqueness of the stable valuation, agreement with complete topological reevaluation, schedule independence, a per-episode at-most-once evaluation bound, and dependency-local repair. The assumptions are explicit: failures and external effects must be represented as values or handled outside the pure finite kernel. Recurrence, immutable graph-version replacement, logical availability, placement, and fail-stop reconstruction are presented separately with their additional contracts rather than as consequences of the finite theorem.
+Formally, a finite program is $G=(S,Delta)$ and its repair configuration is $Q=(nu,A)$, where $nu$ holds retained values and $A$ records results that may need recomputation. Each repair step selects one or more independent ready definitions, evaluates them from the same settled values, and publishes new results not proven equal to their retained values together. A sound equality test can stop propagation when a result remains unchanged.
 
-A conditional construction composes the finite kernel with input-dependent dependency families and generated graph versions without allowing same-epoch cycles. The native DOC compiler and runtime support automatic multicore execution and admitted physical accelerator execution. Current measured results demonstrate workload-dependent acceleration, while small or inexpensive workloads can expose overhead. These bounded observations do not establish universal performance or distributed scalability.
+For finite acyclic graphs with pure, total, deterministic typed definitions, sound equality tests and a valid starting configuration, every maximal legal repair schedule terminates with the same result as complete reevaluation. Each definition is selected at most once per repair episode; updates from stable states affect only their dependency region. Recurrence, input-dependent graph generation and physical execution have separate contracts. Native measurements show workload-dependent acceleration, not universal speedup.
 ])
 
 #block(width: 100%, inset: (x: 2pt, y: 4pt))[
-  #text(size: 9.4pt)[#strong[Keywords:] dependency-oriented computation; incremental computation; persistent dependency graphs; reactive computation; parallel evaluation; dataflow; recurrence; runtime semantics.]
+  #text(size: 9.4pt)[#strong[Keywords:] dependency-oriented computation; autonomous parallelism; incremental computation; persistent dependency graphs; reactive computation; heterogeneous execution; recurrence; runtime semantics.]
 ]
 
 #pagebreak()
 
 = Introduction
 
-Many long-lived programs repeatedly compute almost the same result. A compiler receives another edit, a build receives another file change, and a maintained query receives another transaction. The central execution question is therefore not only how to evaluate a program once, but how to preserve justified results and repair only the part whose premises may have changed.
+Long-lived programs often compute nearly the same result repeatedly. A compiler receives an edit, a build system receives a file change, and a maintained query receives a transaction. The challenge is to keep results that are still correct, recompute those affected by change, and run independent work concurrently when useful.
 
-DOC addresses that problem through an explicit persistent dependency graph. A *state* is a stable logical identity with a typed value. A *source* receives an environmental fact. A *derived state* is produced by one local definition from an ordered sequence of premise states. A *persistent conclusion* means the currently retained value of a derived state together with its logical identity; it remains reusable only while the dependency semantics continues to justify it.
+DOC represents these relationships in a persistent dependency graph. A *state* is a stable logical identity with a declared value type. A *source* receives an input from the environment. A *derived state* is computed by one definition from its ordered inputs, called premises. A retained derived value remains usable while its dependencies justify it.
 
 == Running example and repair problem
 
@@ -205,7 +205,7 @@ sum     = add(a, b)
 doubled = multiply(sum, 2)
 ```
 
-The premise occurrences induce the graph in @fig:running-graph. Initial evaluation materializes `sum = 5` and then `doubled = 10`. Suppose one atomic source batch later installs `a := 4` and `b := 1`. Only `sum` is directly invalidated. Recomputing `sum` again yields $5$. If the runtime can prove that the new value equals the retained value, propagation stops and `doubled = 10` remains justified without reevaluation. If equality cannot be proved cheaply, the runtime may conservatively reevaluate `doubled`; the final value is unchanged.
+The dependencies form the graph in @fig:running-graph. Initially, `sum = 5` and `doubled = 10`. Suppose a single update changes `a := 4` and `b := 1` together. Only `sum` needs immediate reconsideration. Its new result is still $5$. If equality is established, `doubled = 10` remains correct without reevaluation. Otherwise, DOC may conservatively reevaluate `doubled` and still obtain the same result.
 
 #diagram(84pt, [
   #dnode(18pt, 8pt, [$a$ source], w: 90pt, fill: greenfill, stroke: green)
@@ -217,73 +217,73 @@ The premise occurrences induce the graph in @fig:running-graph. Initial evaluati
   #darrow(282pt, 42pt, 360pt, 42pt)
 ], [The running program. Premise occurrence in the two local definitions induces the dependency graph used both for evaluation order and later repair.]) <fig:running-graph>
 
-This small example contains the finite repair mechanism. The program graph persists. The valuation persists. A source batch creates a temporary set of repair obligations. The next eligible work is determined from dependency order rather than from a separately maintained invalidation or scheduling graph. Equality cutoff is an optimization of propagation, not a correctness requirement.
+The graph and its computed values persist between updates. Each update creates a temporary set of work that may need repeating. Dependencies determine what can run next, without a separate scheduling or notification graph. Stopping propagation when values are equal is an optimization, not a requirement for correctness.
 
 == Problem statement
 
-The finite problem addressed here is: given a persistent finite acyclic graph, retained values from a previous stable point, and a validated source update, define a repair relation that (i) never observes an inconsistent intermediate result, (ii) permits any dependency-respecting sequential or parallel schedule, (iii) terminates, and (iv) reaches the same result as complete reevaluation. The formal kernel in @sec:core gives that relation; @sec:metatheory proves its properties.
+Given a finite acyclic graph, its retained values at a stable point, and a valid source update, the goal is a repair rule that (i) exposes no inconsistent intermediate result, (ii) permits any dependency-respecting sequential or parallel schedule, (iii) terminates, and (iv) produces the same values as complete reevaluation. @sec:core defines the rule and @sec:metatheory proves its properties.
 
-The model intentionally does not treat every practical concern as part of this theorem. Real compilers and build systems invoke fallible tools, interact with files and processes, and perform effects. Within the finite kernel, such behavior must either be made explicit in the value domain (for example, a typed success/error result) while the local transformation remains total and deterministic, or remain outside the kernel behind an explicit effect or recovery boundary. @sec:assumptions states these assumptions before the semantics is used.
+The theorem does not cover every practical concern. Real applications invoke fallible tools and interact with files and processes. Such behavior must either be represented by typed values (for example, a success or error result) within a total deterministic transformation, or be handled outside the core through explicit effect or recovery policies. @sec:assumptions states the required assumptions.
 
 == Scope and technical contribution
 
-DOC does not claim that dependency graphs, incremental repair, demand, caching, or parallel evaluation are individually new. The distinguishing feature of the model is the particular finite factorization around a declared persistent logical-state graph $G=(S,Delta)$, a retained valuation $nu$, an explicit repair-obligation set $A$, and one frontier-subset transition. The same rule covers first materialization and later repair; the dependency-minimal frontier supplies legal independent work; and sound one-way equality cutoff can reduce propagation without becoming part of the semantic equality relation.
+Dependency graphs, incremental repair, demand, caching and parallel evaluation are established ideas. DOC combines them in a specific representation: a persistent graph $G=(S,Delta)$, retained values $nu$, and a temporary set $A$ of results to reconsider. One repair rule handles initial evaluation and later changes. The graph identifies independent work automatically, while a sound equality test can avoid unnecessary propagation.
 
-The closest prior models often make different representational choices. Self-adjusting computation records and updates dynamic dependence structures produced by execution; Adapton adds demand to an incremental computation graph; build-system models separate scheduling and rebuilding components; differential/timely dataflow use richer version or timestamp structures for iterative distributed dataflow. @sec:related-work compares these choices directly rather than claiming priority for dependency tracking itself.
+Related models organize dependencies differently. Self-adjusting computation tracks dependencies produced during execution; Adapton adds demand to an incremental computation graph; build-system models distinguish scheduling from rebuilding; differential and timely dataflow use logical versions or timestamps. @sec:related-work explains these differences without claiming that DOC invented dependency tracking or implicit parallelism.
 
 == Semantic boundary
 
-A DOC local definition may be arithmetic, pattern matching, a query operator, a vector kernel, a verified routine, or another deterministic host function. DOC specifies the global relation among persistent states: which conclusions are justified, which states become repair obligations, what work is ready, when a repair episode is stable, and what stable value may be observed. It does not prescribe one universal syntax for the internals of every local function.
+A local definition may contain arithmetic, pattern matching, a query, a vector kernel or another deterministic function. DOC specifies how definitions relate: which results are valid, which may need recomputation, which are ready, and when a result may be observed. It does not prescribe a universal syntax for the inside of every function.
 
-When internal structure matters for reuse or parallelism, a coarse local definition can be replaced by a finite boundary-equivalent DOC expansion. Conversely, an implementation may physically fuse several logical definitions when that preserves the same observations. This keeps the formal boundary small while making the granularity trade-off explicit.
+A large definition can be split into a finite dependency subgraph that returns the same result for every valid input. This can expose more opportunities for reuse and parallelism. Conversely, the runtime may combine several definitions when doing so preserves their logical observations.
 
-A list of work items, for example files to analyze, may itself be a computed value. The dynamic generation extension explains how the next admitted dependency structure can depend on such a settled value while the finite repair relation remains unchanged. This is distinct from automatically discovering every dependency of an arbitrary function.
+A computed list of files may determine how many analyses must run. The dynamic generation extension describes how such a settled value can determine the next valid dependency graph. This differs from discovering hidden dependencies in an arbitrary function.
 
 #block(width: 100%, inset: (x: 9pt, y: 7pt), fill: rgb("f7f9fb"), stroke: 0.55pt + luma(210), radius: 3pt, above: 0.7em, below: 0.75em)[
-  #text(size: 9.55pt)[#strong[Reading guide.] The next four sections establish the model intuition, assumptions, finite transition system, and central stabilization results. The model then separates demand and recurrence, immutable graph change, and physical realization contracts from that finite theorem. The final sections report executable validation and performance evidence, state limitations, compare prior work, and conclude.]
+  #text(size: 9.55pt)[#strong[Reading guide.] The next four sections explain the model, assumptions, repair rule and mathematical results. Later sections describe demand, recurrence, changing graphs, physical execution, validation and limitations. The appendices collect the formal rules and a concrete typed expression example.]
 ]
 
-= Model intuition and contributions
+= How DOC works
 
-DOC separates logical meaning from physical mechanisms that may vary without changing it. @tab:claim-map states what is proved, what is conditional on additional contracts, and what is supported only by the current implementation or measurements.
+DOC separates the meaning of a program from how the runtime executes it. @tab:claim-map distinguishes mathematical results, conditional guarantees and implementation evidence.
 
 #figure(
   table(
   columns: (1.08fr, 2.35fr, 1.55fr),
   table.header([*Layer*], [*Contains*], [*Status*]),
-  [Finite core], [$G=(S,Delta)$, valuation, active set, source batch, frontier-subset transition, observation], [Proved under stated assumptions; tested native profile],
-  [Versioned recurrence], [Epoch-indexed templates, carry bindings, finite demanded prefixes, retention, divergence, universality argument], [Defined extension; finite-prefix execution implemented],
+  [Finite core], [Typed dependency graph, retained values, active set, source updates, repair steps, observation], [Proved under stated assumptions; bounded execution tests],
+  [Versioned recurrence], [Successive epochs, carried values, finite requested prefixes, retention, divergence, universality], [Defined extension; bounded execution tests],
   [Immutable graph versions], [$G_k arrow.r G_(k+1)$, stable names, semantic compatibility, private validation and atomic commit], [Defined extension; bounded native replacement checks],
-  [Safe realization], [Private evaluation, complete immutable publication, protected reads, roots, reclamation], [Normative contract; tested ownership and publication boundaries],
+  [Safe realization], [Private evaluation, complete publication, protected reads and reclamation], [Required behavior; tested ownership and publication boundaries],
   [Placed realization], [Resources, logical roles, transport, generations, join, drain, and bounded fail-stop reconstruction], [Conditional theorem; not a production multi-host guarantee],
-  [Policy-bearing boundaries], [Fixed points, conflict and replica policy, partitions, retention, irreversible external semantics], [Must be explicit; not inferred from dependency],
+  [Application and runtime policies], [Fixed points, conflicts, replicas, partitions, retention and irreversible effects], [Must be explicit; not inferred from dependencies],
 ),
   caption: [Claim and evidence map. The finite theorem, extensions, physical contracts, and implementation evidence are intentionally separated.],
 ) <tab:claim-map>
 
-The consequences in @tab:structural-properties are not additional theorem claims. They identify implementation opportunities exposed by the declared dependency structure. The table states only the structural reason each opportunity exists; scheduling, collection, transport, placement, and topology-version construction remain implementation choices constrained by the observation contracts stated later.
+@tab:structural-properties explains why the dependency graph makes several useful behaviors possible. These are opportunities, not unconditional guarantees. The runtime must still implement scheduling, memory management, communication and safe graph replacement while preserving the model's observations.
 
 #figure(
   table(
   columns: (1.3fr, 3fr),
-  table.header([*Property*], [*Structural basis*]),
-  [Reactivity], [A source batch activates induced users; no separate watcher graph is required.],
-  [Temporal reuse], [Stable retained values remain justified until an affected definition proves otherwise.],
-  [Parallelism], [The ready frontier is dependency-minimal and its conclusions are distinct.],
-  [Memory safety], [Logical identities and immutable publication permit protected use and automatic reclamation without physical pointers in ordinary programs.],
-  [Distribution], [Remote premise occurrence becomes a transport obligation; placement and generation authority remain runtime concerns rather than application topology.],
-  [Elasticity], [Resources may join, drain, or fail while logical identities and application graph remain unchanged; reconstruction follows authoritative sources and pure dependencies.],
+  table.header([*Property*], [*How the dependency graph enables it*]),
+  [Reactivity], [When an input changes, its direct users are marked for repair; no separate notification graph is needed.],
+  [Reuse across updates], [Previously computed values remain usable while their dependencies still justify them.],
+  [Autonomous parallelism], [Ready definitions do not depend on one another and produce distinct results, so they can run concurrently.],
+  [Memory safety], [Stable identities and immutable results allow protected reads and safe reclamation of unused storage, subject to the execution contract.],
+  [Distribution], [If a definition uses a remote value, its dependency identifies what must be communicated. Placement and authority are separate policies.],
+  [Elasticity], [Resources may be added, drained or lost without changing the logical graph, subject to the placement and recovery contracts.],
 ),
-  caption: [Structural consequences and their source in the persistent dependency representation.],
+  caption: [What the dependency graph makes possible and why.],
 ) <tab:structural-properties>
 
-The status distinctions used throughout the model are exact: *proved core* means a theorem about the finite relation; *defined extension* means additional semantics stated separately; *realization contract* means physical obligations required to preserve observation; *executable evidence* means tested behavior of one implementation; and *remaining boundary* means policy or physics that dependency cannot determine by itself.
+A *proved result* follows from the stated assumptions. A *defined extension* adds separately stated semantics. A *realization contract* describes what an implementation must preserve. *Executable evidence* shows what was tested, not what is guaranteed for every possible program or deployment.
 
-= Standing assumptions and scopes <sec:assumptions>
+= Assumptions and scope <sec:assumptions>
 
-The assumptions are collected here so later definitions and results need not restate them. @tab:assumptions is also the applicability checklist for compilers, build systems, and other motivating applications: fallible external tools must be represented as explicit values or placed outside the pure finite kernel.
+@tab:assumptions lists the conditions required for each part of DOC. Fallible tools and external effects must be represented as explicit values or handled outside the pure finite core.
 
-The abstract finite transition rule itself needs no scheduler-fairness premise: every transition selects a nonempty ready subset, and the acyclic work argument bounds the number of selections. Fairness appears only in physical progress claims that allow work or reclamation to be postponed by a runtime.
+The finite repair rule needs no fairness assumption: every step selects at least one ready definition, and the acyclic graph bounds the number of steps. Physical progress, such as transport or memory reclamation, may require fairness because a runtime can postpone work.
 
 For a compiler or build system, the purity and totality conditions in @tab:assumptions are a modeling obligation rather than a claim that external tools never fail. File contents, command-line arguments, tool versions, configuration, and other relevant environmental facts can be explicit source values. A fallible deterministic tool result can be represented as a typed value such as `Result<Artifact, Error>` if the invocation is fully determined by those premises. Nondeterministic process execution, network calls, authorization, and irreversible external actions instead occur outside the finite local transformation; their committed outcome becomes a later source fact. This distinction is what allows the finite theorem to remain precise without denying effects in the surrounding application.
 
@@ -302,7 +302,7 @@ For a compiler or build system, the purity and totality conditions in @tab:assum
 
 = Core semantics <sec:core>
 
-This section defines the finite logical kernel used by the metatheory in @sec:metatheory. It proceeds from the program objects and satisfaction relation to initialization, source updates, the ready frontier, and the single repair transition. @tab:semantic-guide summarizes which later claims use this kernel directly and which require additional contracts.
+This section defines the finite model used in the proofs of @sec:metatheory: program structure, valid values, initial evaluation, source updates and the repair rule. @tab:semantic-guide separates the core results from claims requiring further assumptions.
 
 #block[
   #set text(size: 8.75pt)
@@ -321,7 +321,7 @@ This section defines the finite logical kernel used by the metatheory in @sec:me
   ) <tab:semantic-guide>
 ]
 
-The table separates mathematical consequences of the kernel from extensions, realization obligations, and empirical evidence. None of the latter is stored in $G$ or $Q$.
+The extensions, physical mechanisms and measurements are separate from the finite program $G$ and repair configuration $Q$.
 
 == Basic objects and satisfaction
 
@@ -329,17 +329,17 @@ A finite DOC program is
 
 $ G=(S,Delta), $ <eq:program>
 
-where $S$ is a finite family of stable logical state identities and $Delta$ is a partial map whose domain contains exactly the derived states. Every $s in S$ has a declared value domain $V_s$. @eq:program fixes the notation used throughout the finite semantics; physical addresses, workers, and storage locations are not elements of $S$.
+where $S$ is a finite set of stable logical state identities, and $Delta$ maps each derived state to its definition. Every $s in S$ has a declared value domain $V_s$. Memory addresses, workers and storage locations are not elements of $S$.
 
 === Typed state
 
 #definition([State], [A state is a stable logical identity $s in S$ with a value domain $V_s$. Its identity is independent of a memory address, thread, process, machine, or storage location.]) <def:state>
 
-A state may currently be unmaterialized. Each domain $V_s$ has its ordinary semantic equality. A realization may additionally provide a total decidable cutoff predicate
+A state may not yet have a computed value. Each domain $V_s$ defines what it means for two values to be equal. A realization may also provide a total, decidable equality test for stopping propagation:
 
 $ upright("same")_s: V_s times V_s arrow.r upright("Bool"), #h(1em) upright("same")_s #h(0.08em) (x,y)=upright("true") #h(0.3em) arrow.r.double #h(0.3em) x=y. $ <eq:cutoff-soundness>
 
-The implication is the only soundness requirement: the predicate may conservatively return false even for equal values. The always-false predicate is therefore valid and yields complete propagation without cutoff. Hash-only or tolerance tests are not valid unless returning true proves equality in the declared value domain.
+The test must never return true for unequal values. It may return false for equal values, in which case DOC may do extra work. An always-false test is valid and never stops propagation. Hash or tolerance tests are valid only if a true result establishes equality in the declared domain.
 
 === Local definition
 
@@ -353,27 +353,27 @@ is a local transformation satisfying the standing finite-kernel assumptions in @
 
 #link(<app:typed-instance>)[Appendix C] gives a concrete finite expression-language instance of these abstract typed transformations. Its syntax is illustrative, not an additional restriction on the DOC model.
 
-The conclusion is the map key $d$ itself. No separate computation identity, output map, source flag, or producer map is required. Zero-premise definitions represent constant derived states. Thus $P_d$ is notation for the premise sequence stored in $Delta(d)$; it is not an additional program component.
+The definition's key $d$ identifies its result. No separate computation or producer identity is needed. A definition with no premises gives a constant derived state. $P_d$ denotes the ordered premises already stored in $Delta(d)$.
 
 Let
 
 $ D = upright("dom")(Delta), #h(1.5em) S_(upright("src")) = S-D. $ <eq:state-partition>
 
-States in $D$ are derived. States outside $D$ are sources. Single-producer authority follows from the partial-map representation.
+States in $D$ are derived; the rest are sources. The definition map gives each derived state exactly one producer.
 
 === Dependency and users
 
-A state $x$ is a direct premise of $d$ when $x$ occurs in the premise sequence of $Delta(d)$. Its transitive closure is dependency order. Users are induced rather than separately declared:
+A state $x$ is a direct premise of $d$ if it appears in the premise sequence of $Delta(d)$. Following one or more such dependencies gives the strict dependency order. A state's direct users are derived from these premises:
 
 $ upright("users")(x) = {d in D | x upright(" occurs in ") P_d}. $ <eq:users>
 
 === Valuation and satisfaction
 
-A valuation is pointwise typed:
+A valuation records a typed value, or the absence of a computed value, for each state:
 
 $ nu(s) in V_s union {bot} #h(0.5em) upright("for every") #h(0.5em) s in S, $ <eq:valuation>
 
-where $bot$ means no current materialization. It is not application-level null, deletion, failure, or unknown data; those meanings must be represented explicitly inside the relevant value domain. For $P_d=(s_1,dots.h,s_k)$, define the tuple shorthand
+where $bot$ means that no logical value has been materialized. It is distinct from application-level null, deletion, failure or unknown data, which must be represented in the value domain itself. For $P_d=(s_1,dots.h,s_k)$, write
 
 $ nu(P_d) := (nu(s_1),dots.h,nu(s_k)). $ <eq:premise-valuation>
 
@@ -383,15 +383,15 @@ $ nu(d)=f_d(nu(P_d)). $ <eq:satisfaction>
 
 Thus expressions such as $f_d(nu(P_d))$ always mean application of $f_d$ to the ordered tuple in @eq:premise-valuation; no separate function $d(cases())$ is implied.
 
-Local satisfaction uses equality in the declared value domain. The operational cutoff predicate is separate: it may decline to recognize an equality, but it may never claim sameness for unequal values. A quotient or approximate domain must therefore define its value domain and equality first; a heuristic hash or tolerance cannot silently change the semantics.
+Local satisfaction uses the equality of the declared value domain. The cutoff test may fail to recognize equality but must never identify unequal values. A quotient or approximate domain must define its own equality explicitly; a hash or tolerance cannot change it implicitly.
 
 === Observation
 
-An observation requests the stable value of a logical state. Observation is an operation on the program, or an access policy outside it, not another component of $G$. The finite rule below is stated for whole-graph epochs. Demand-restricted execution is obtained by applying the same rule to the ancestor-closed induced subprogram of the requested state, with its boundary sources materialized.
+An observation requests a state's stable value. It is an operation, not another component of $G$. The finite rule below stabilizes the entire graph. Demand-restricted execution instead uses the same rule on the requested state and its dependency ancestors, with the boundary source values supplied.
 
 == Computational expansion
 
-A local definition may be too coarse to expose useful reuse, parallelism, placement, or repair. Expansion refines granularity without changing boundary meaning.
+A large local definition may hide opportunities for reuse or parallel execution. Expansion divides it into smaller definitions without changing its result for any valid boundary input.
 
 #definition([Expansion], [If $Delta(d)=(P,f_d)$, an expansion replaces it by a finite pure acyclic DOC subgraph that reads the same boundary premises $P$, publishes to the same boundary state $d$, uses fresh internal identities, and yields $f_d$ for every typed boundary tuple.]) <def:expansion>
 
@@ -416,7 +416,7 @@ A local definition may be too coarse to expose useful reuse, parallelism, placem
   #dlabel(120pt, 108pt, [same boundary premises $P$ and conclusion $d$; equal for every typed boundary tuple], size: 7.3pt, fill: ink)
 ], [Expansion replaces one coarse definition by a finite DOC subgraph with the same premises and boundary result; the two rows are alternatives, not connected computation stages.]) <fig:expansion>
 
-@fig:expansion illustrates this refinement. An implementation may fuse or batch an expanded region physically while retaining its logical boundaries. Expansion is therefore a semantic granularity choice, not an obligation to schedule every primitive separately. Input-dependent finite expansion is considered separately in @sec:dynamic-generation; its cardinality is determined by a settled input, not by the current hardware.
+@fig:expansion illustrates this split. Physical execution may combine or batch those definitions while preserving their logical boundaries. Input-dependent expansion is described in @sec:dynamic-generation; the input determines how much logical work exists, not the number of processors.
 
 == Initial and later stabilization
 
@@ -442,7 +442,7 @@ a := 4
 b := 1
 ```
 
-`sum` is reconsidered and again produces $5$. Under the exact cutoff predicate used by the canonical example, the retained equality is proven, so `doubled` is not activated. With an always-propagate predicate, `doubled` would harmlessly reevaluate to the same $10$.
+`sum` is evaluated again and returns $5$. Exact equality lets DOC keep the retained result without activating `doubled`. With an always-false cutoff test, `doubled` would be recomputed and still return $10$.
 
 #diagram(122pt, [
   #dlabel(8pt, 7pt, [initial materialization], size: 7.8pt)
@@ -460,7 +460,7 @@ b := 1
   #dlabel(338pt, 108pt, [cutoff: `doubled` is not activated], size: 7.6pt, fill: ink)
 ], [Initial materialization and later repair use the same stabilization relation. Retained equality stops the later wave.]) <fig:repair-example>
 
-@fig:repair-example shows the equality-cutoff case. The difference between initial and later stabilization is only what is already retained: initial evaluation begins with $bot$ at every derived state; a later epoch begins with stable values that may remain useful.
+The two evaluations in @fig:repair-example differ only in what is already retained: initially each derived state contains $bot$; later repair starts with stable values that may still be useful.
 
 == Finite active-set transition system
 
@@ -468,14 +468,14 @@ With the program $G$ fixed by @eq:program, the operational configuration is
 
 $ Q=(nu,A), #h(2em) A subset.eq D. $ <eq:configuration>
 
-$nu$ persists across epochs. $A$ is transient and records *repair obligations*: derived states whose definitions may need reconsideration. Membership in $A$ does not assert that the retained value is already known to be unequal; an active state may reevaluate to the same value and stop propagation.
+$nu$ holds values across updates. $A$ is temporary: it records derived states that may need recomputation. These are called *repair obligations*. An active state's retained value is not necessarily wrong; recomputation may produce the same value.
 
 A configuration $Q=(nu,A)$ is *repair-admissible* when every source is materialized and every inactive derived state is materialized and locally satisfied:
 
 $ (forall s in S_(upright("src")): nu(s) != bot) #h(1em) upright("and") #h(1em)
   (forall d in D-A: nu(d) != bot #h(0.35em) upright("and") #h(0.35em) d upright(" is locally satisfied")). $ <eq:admissible>
 
-An active derived state may retain an old materialization or may be $bot$. A configuration is *quiescent* when $A=emptyset$; a repair-admissible quiescent configuration is exactly a stable valuation. Initialization, accepted source repair, compatible graph-version seeds, and reconstruction all enter the same transition relation through this invariant.
+An active derived state may contain a retained value or $bot$. When $A=emptyset$, the configuration is called *quiescent*. A repair-admissible quiescent configuration is a stable valuation. Initial evaluation, source updates, compatible graph replacement and reconstruction all use the same repair rule from a seed satisfying this invariant.
 
 === Ready frontier
 
@@ -483,7 +483,7 @@ Write $e prec d$ when derived state $e$ is a transitive premise of $d$. For an a
 
 $ R(A)={d in A | exists.not e in A: e prec d}. $ <eq:ready-frontier>
 
-Every member of $R(A)$ has no active strict ancestor. In a repair-admissible configuration, this implies that all of its premises are materialized: a source is materialized by definition; an inactive derived premise is materialized and satisfied; and an active derived premise, or one below an active ancestor, would prevent readiness. Distinct frontier members cannot depend on one another and have distinct conclusions.
+A ready state has no active dependency ancestor. All its premises therefore have values: sources are materialized, and inactive derived premises are materialized and satisfied. An active premise or ancestor would prevent readiness. Ready states cannot depend on each other and have distinct results.
 
 === Initialization
 
@@ -491,13 +491,13 @@ Let $I$ be a total pointwise-typed initial environment over $S_(upright("src"))$
 
 $ nu_0(s)=cases(I(s) & s in S_(upright("src")), bot & s in D), #h(1.2em) A_0=D. $ <eq:initial-seed>
 
-Here $nu_0$ names the seed valuation at the start of this stabilization episode; the subscript does not denote a different kind of valuation. Stabilization then performs ordinary first evaluation. The initialization configuration is repair-admissible because every derived state is active. More generally, $bot$ may occur only at an active derived state in any repair-admissible configuration.
+$nu_0$ denotes the starting valuation for this repair episode. Initialization is repair-admissible because every derived state is active. In any repair-admissible configuration, only active derived states may contain $bot$.
 
 === Source update
 
-Let $U_b$ be a finite pointwise-typed partial function whose domain is contained in $S_(upright("src"))$. A runtime accepts it only after validating every target and value. A list representation must also reject duplicate targets before changing any state; that rejection merely enforces that $U_b$ is a function.
+Let $U_b$ be a finite partial function assigning values of the declared types to source states. All assignments must be validated before acceptance. A list of assignments must reject duplicate targets so that it represents a function.
 
-Given a repair-admissible configuration $(nu,A)$, define the assignments not proven equal by the source cutoff predicates:
+From a repair-admissible configuration $(nu,A)$, collect the source assignments that the cutoff test does not prove equal to their retained values:
 
 $ X={s in upright("dom")(U_b) | upright("same")_s #h(0.08em) (U_b(s),nu(s)) = upright("false")}. $ <eq:changed-sources>
 
@@ -507,7 +507,7 @@ $ nu_0=nu[s arrow.r.bar U_b(s) #h(0.25em) upright("for") #h(0.25em) s in X], $ <
 
 $ A_0=A union union_(s in X) upright("users")(s). $ <eq:update-active>
 
-@eq:update-valuation and @eq:update-active define the post-boundary seed $(nu_0,A_0)$ for the next stabilization episode. The subscript $0$ means "after the boundary event and before the first repair transition." The assignments in $X$ are installed atomically, and the direct users of those sources are added to any obligations already present. The step preserves repair-admissibility: an inactive direct user of a changed source becomes active, while every other inactive state remains locally satisfied until a changed active premise publishes. An empty batch, or a batch whose assignments are all proven equal, yields $X=emptyset$ and leaves $A$ unchanged. With a conservative always-false predicate, an exactly equal assignment may still start harmless repair. Stable-boundary epochs are the common case $A=emptyset$; after an exceptional frontier failure, a later serialized source batch may instead supersede the still-active obligations without discarding them.
+@eq:update-valuation and @eq:update-active give the starting configuration $(nu_0,A_0)$ after the source update. Install the assignments in $X$ together and add their direct users to the existing active set. This preserves repair-admissibility: a user of a changed source becomes active, and other inactive states remain satisfied until an active premise publishes a changed value. Empty or proven-equal updates leave $A$ unchanged. Conservative equality tests may trigger unnecessary but correct repair. Normally a batch starts from $A=emptyset$; a later batch may also be accepted with outstanding obligations, provided none are lost.
 
 === One frontier-subset transition
 
@@ -519,7 +519,7 @@ For each $d in F$ with $Delta(d)=(P_d,f_d)$, evaluate privately from the same pr
 
 $ v_d=f_d(nu(P_d)). $ <eq:candidate>
 
-Let the propagating-conclusion set be
+Collect the results that are new or not proven equal to their retained values:
 
 $ C_F={d in F | nu(d)=bot} union
   {d in F | nu(d) != bot #h(0.3em) upright("and") #h(0.3em) upright("same")_d #h(0.08em) (v_d,nu(d)) = upright("false")}. $ <eq:propagating-set>
@@ -534,11 +534,11 @@ Then
 
 $ (nu,A) arrow.r (nu',A'). $ <eq:transition>
 
-This is the sole finite repair rule. A singleton $F$ gives sequential execution. A larger $F$ permits parallel evaluation. All candidates read the same settled pre-state; the complete selected frontier joins before the logical commit. A candidate proven equal to its retained value is removed from $A$ but publishes no replacement and activates no user. If the cutoff predicate conservatively returns false, republishing and downstream activation remain correct but may do more work.
+This is the single finite repair rule. A selection of one state runs sequentially; a larger selection permits parallel evaluation. Every selected definition reads the same settled values, and all selected work must finish before the logical commit. A proven-equal result is removed from $A$ without activating its users on its account. A conservative cutoff test may cause extra publication and repair, but does not change the stable result.
 
 === Operational algorithm
 
-@alg:finite-stabilization gives a stepwise reading of the equations from @eq:changed-sources through @eq:transition. It is not a second semantics: each loop iteration is exactly one valid transition of @eq:transition, while initialization and a later source batch differ only in how they construct the repair-admissible seed.
+@alg:finite-stabilization expresses @eq:changed-sources through @eq:transition as an algorithm. It uses exactly the same repair rule for initial evaluation and later updates; only the starting configuration differs.
 
 #figure(
   block(width: 100%, inset: 8pt, fill: luma(247), stroke: 0.45pt + luma(205), radius: 3pt)[
@@ -572,7 +572,7 @@ Input: fixed finite program G=(S, Delta) and a repair-admissible seed Q=(nu, A)
 
 #boundary([Failure before publication], [Typed `Result`, option, or error values are ordinary values when the local function remains total. A thrown host callback violates the finite theorem's totality premise. A realization must not publish a failed or incomplete selected frontier. The native reactive profile evaluates a private epoch and retains the prior committed publication if the attempt fails. Retry, rollback, cancellation and irreversible-action policy belong to the realization or effect boundary rather than to pure stabilization.])
 
-= Central metatheory <sec:metatheory>
+= Mathematical properties <sec:metatheory>
 
 #lemma([Frontier materialization and preservation], [In a repair-admissible configuration, every ready definition has materialized premises. An accepted source boundary step and every valid frontier-subset transition preserve repair-admissibility.]) <lem:preservation>
 
@@ -624,7 +624,7 @@ Fix the source values and compare complete reevaluation of the original and expa
 
 == Reactivity, reuse, and parallelism
 
-Reactive systems are often described with subscriptions, observers, callbacks, or event handlers. DOC does not require a second event graph. The users induced by $Delta$ already state which definitions may be affected by a changed conclusion.
+Reactive systems often use subscriptions, callbacks or event handlers. DOC needs no second event graph to maintain derived values: the declared dependencies already identify which definitions may be affected.
 
 Consider the chain:
 
@@ -632,25 +632,25 @@ Consider the chain:
 temperature -> thermostat policy -> heater command
 ```
 
-When `temperature` changes, only the thermostat definition is activated directly. If the policy result changes, the heater definition becomes active. If the cutoff predicate proves the newly derived policy equal to the retained policy, the wave stops and the retained heater command remains justified. Without such a proof, conservative propagation may reevaluate the heater but reaches the same command. Nothing else needs to subscribe to `temperature`: dependency is already the ordering relation, the possible-impact relation, and the path of repair.
+When `temperature` changes, the thermostat policy is marked active. Its result may change, activating the heater command. If the new policy is proven equal to the retained one, propagation through that result stops and the old heater command remains correct. Otherwise the command may be reevaluated. The dependency graph already defines evaluation order, possible impact and the path of recomputation.
 
-== Retained values are semantic caches
+== Reusing computed values
 
-At a stable boundary, every retained derived value is the unique result required by the current source values and local definitions. Reuse is therefore semantic rather than heuristic. A physical implementation may still hold an obsolete object temporarily, but that object cannot be returned as the current logical value after its state has become active.
+At a stable boundary, each retained result is the unique correct value for the current inputs. Reuse is justified by the semantics, rather than a cache guess. Storage may temporarily hold an outdated object, but that object cannot be returned as the current stable value merely because it is still present.
 
-The active set plays the role that manually maintained invalidation metadata often plays elsewhere. It says what may need reconsideration during the current source epoch. It does not duplicate the dependency graph and it disappears again when stabilization reaches $A=emptyset$.
+The active set records which results may need recomputation. It does not duplicate the dependency graph and becomes empty when stabilization finishes.
 
 == Incremental repair and equality cutoff
 
-After a small source batch, the runtime repairs the propagated descendant region rather than reevaluating every definition. With exact cutoff, work follows actual value change; with a conservative predicate, the region may be larger but remains dependency-local. For a batch applied at a stable boundary, a state outside $upright("Reach")^*(X)$ receives no activation from that batch, so its stable value remains usable.
+Repair follows the affected descendants rather than reevaluating the whole graph. Exact equality stops propagation at unchanged results; a conservative test may do more work. For updates from a stable boundary, all states outside $upright("Reach")^*(X)$ retain their stable values.
 
-A reconsidered definition can still stop the wave. If the sound cutoff predicate proves that it computed the retained value, the definition is removed from the active set but its users are not activated. Determinism then makes retained descendants equal to what complete reevaluation would produce. If no practical equality test exists, the always-propagate predicate remains correct and merely gives up this optimization. Cutoff is therefore a verified refinement of stabilization, not a cache heuristic or a precondition for correctness.
+If a recomputed result is proven equal to its retained value, its users need not be activated on its account. Determinism and the repair rule ensure the final result still agrees with complete reevaluation. If no useful equality test is available, the always-false test remains correct. Cutoff is optional.
 
-The benefit depends on the workload. Dense change may activate nearly the whole graph. Expensive equality can erase savings. If definitions are extremely cheap, bookkeeping, synchronization, and publication can dominate. DOC exposes available reuse; it cannot manufacture useful reuse where the graph and update contain none.
+The benefit depends on the workload. A large change may affect nearly the entire graph. Expensive equality tests can outweigh savings, and cheap definitions may cost less to compute than to schedule or track. DOC exposes available reuse but cannot create reuse where none exists.
 
-== Parallelism from the same structure
+== Implicit and autonomous parallelism
 
-Parallelism has the same cause as reactivity. The active region identifies work that may be necessary; its dependency-minimal frontier identifies independent next work.
+The same dependencies that determine what needs repair also determine what can run independently. The active set records possible work; the ready frontier identifies work that can proceed now without waiting for other active definitions.
 
 #diagram(126pt, [
   #dlabel(164pt, 48pt, [same ready frontier $F subset.eq R(A)$], size: 7.9pt, fill: ink)
@@ -666,15 +666,15 @@ Parallelism has the same cause as reactivity. The active region identifies work 
   #darrow(384pt, 78pt, 384pt, 92pt)
 ], [Independent active branches can belong to one ready frontier. No horizontal dependency edge connects the branches, and the program contains no thread count or concurrency syntax.]) <fig:frontier-parallelism>
 
-@fig:frontier-parallelism shows two active branches in one ready frontier. No frontier member transitively depends on another frontier member: if it did, one member would require an active unsettled conclusion as a premise and would not be ready. Distinct frontier members also publish distinct logical conclusions because $Delta$ is a partial map keyed by conclusion state.
+@fig:frontier-parallelism shows two independent active branches. If one ready state depended on another, it would have an active ancestor and would not be ready. Each definition also produces a distinct result because $Delta$ is keyed by its conclusion state.
 
-A DOC program therefore does not need to spell out `spawn`, `wait`, locks, queues, or a worker count merely to reveal independence. A realization may process a frontier sequentially, on several granted CPU cores, on accelerators, or across placed resources. The realization still needs synchronization: all selected candidates read one settled pre-state, private evaluation completes before the frontier publication barrier, and failed candidates must not leak partial publication. These mechanisms implement the semantic rule; they are not additional concurrency instructions in application code.
+A DOC program therefore need not specify threads, locks, queues or worker counts to expose independent work. The runtime can execute ready definitions sequentially or concurrently on available processors and accelerators. It must still protect shared input values and complete the selected work before publication. Such coordination belongs to the realization, not the application program.
 
-#principle([Shared cause], [Change exposes an affected dependency region; the dependency-minimal active frontier identifies necessary independent work. Reactivity, temporal reuse, and parallel readiness arise from the same persistent structure.])
+#principle([One dependency graph], [The same graph determines which results may need recomputation, which remain reusable, and which computations are ready to run independently. Parallelism follows from declared dependencies rather than a separate programming instruction.])
 
-== Reduction optimality and temporal reuse
+== Optimizing one computation and reusing results
 
-Avoiding redundant work inside one isolated calculation and reusing results across later change are different objectives. They are compatible rather than mutually exclusive; @tab:optimization-boundaries makes the two optimization boundaries explicit.
+Avoiding repeated work inside a single computation and reusing results across updates are separate, compatible goals. @tab:optimization-boundaries compares them.
 
 #figure(
   table(
@@ -688,23 +688,23 @@ Avoiding redundant work inside one isolated calculation and reusing results acro
   caption: [Different optimization boundaries: within one local transformation versus across persistent repair epochs.],
 ) <tab:optimization-boundaries>
 
-Persistent editors, compilers, servers, simulations, dashboards, and workflows repeatedly receive partial change. DOC therefore treats temporal reuse as foundational while leaving local kernels free to use reduction-optimal, vectorized, incrementalized, or hardware-specific techniques.
+DOC leaves each local function free to use an efficient algorithm, vectorization or hardware-specific optimization. Retaining its result can avoid running even that optimized function again when its inputs have not changed.
 
-== Types and provenance boundary
+== Types and the origin of computed values
 
 Each state has a value domain $V_s$, and each definition has the typed mapping stated by $Delta$. Types answer *what values may flow here?* Dependency answers *which current values justify this conclusion?* The two questions are related but not interchangeable.
 
-For example, a typed syntax tree may have the same ordinary type before and after an edit. The graph still records whether the current diagnostics were derived from that tree together with the current symbol table and compiler options. This is computational provenance and currentness, not a new field that every result type must carry.
+For example, a syntax tree can have the same type before and after an edit. The dependency graph also records which current tree, symbol table and options justify the diagnostics. This relationship is computational provenance: how a result was obtained and whether it is current.
 
-In the finite active-set core, $nu$ holds the current materializations and $A$ records conclusions that may need repair during one source epoch. Ordinary result types therefore need not be parameterized by source revision identifiers merely to support change propagation. The runtime's source-epoch serialization, private frontier evaluation, and publication barrier realize currentness without making revision numbers part of each application value.
+$nu$ holds values and $A$ marks results that may need repair. Ordinary result types need not carry a source revision number just to track dependency changes. The runtime preserves currentness by controlling when new values become observable.
 
 DOC does not eliminate dependent types. Value-dependent invariants remain legitimate and often necessary: a vector's length, compatible matrix dimensions, a protocol phase, a verified bound, an arithmetic proposition, or a security property may depend on values. Those properties belong in the local language or the state type system when the program needs them.
 
-#principle([Division of responsibility], [Ordinary and dependent types constrain values and value-level invariants. Dependency structure, valuation, and activation carry computational provenance, currentness, and change propagation. DOC removes only the need to encode those graph-level facts redundantly in ordinary result types.])
+#principle([Division of responsibility], [Types constrain values and their invariants. Dependencies, retained values and the active set determine whether computed results are current and what may need repair. DOC does not require ordinary result types to duplicate those graph-level facts.])
 
-= Demand restriction, recurrence, and graph evolution
+= Computing on demand, recurrence and changing graphs
 
-The proved finite kernel directly represents finite acyclic compositions under the standing assumptions. One fixed finite graph is not by itself a model of partial or unbounded computation. Full DOC obtains temporal unboundedness by composing this unchanged kernel across explicitly ordered logical epochs.
+A fixed finite acyclic graph describes a finite computation. To express loops and potentially unbounded computation, DOC uses successive logical epochs. Each finite epoch follows the same core repair rule.
 
 == Versioned recurrence
 
@@ -728,23 +728,23 @@ Let $mu$ be the unique full-program stable valuation and let $mu_T$ be the uniqu
 Induct on the requested epoch. Epoch zero has a finite source environment and finite acyclic graph, so finite stabilization terminates. Once epoch $t$ is stable, each carried source of epoch $t+1$ receives exactly one typed value and every other source receives its declared fact or default; the next finite instance is therefore repair-admissible after initialization and terminates. A finite prefix is a finite sum of finite episodes. Duplicate carry authority or an unprovided uncarried source fails construction rather than introducing nondeterminism.
 ])
 
-Versioned recurrence is DOC's unbounded computational form, not an enlargement of $G$ or $Q$ for any individual epoch. This distinguishes temporal feedback from an instantaneous cyclic equation and prevents unbounded computation from being hidden inside an unspecified scheduler. Same-epoch fixed points may be useful, but they require their own convergence and observation semantics and are not part of the finite theorem.
+Versioned recurrence supports potentially unbounded computation by linking finite epochs, not by adding a cycle to a single graph. Same-epoch fixed points require separate rules for convergence and observation.
 
 === Iteration and recursion
 
-Iteration is repeated application of $T$. A loop state contains the variables and control location required for the next step. Recursion may be represented by a stack or continuation encoded in recurrent state, or by demand-driven creation of later invocation states with stable logical identities.
+Iteration repeatedly applies $T$. A loop state holds its variables and control position. Recursion may store a stack or continuation in recurrent state, or create later invocation states with stable identities as demand requires.
 
 For example, factorial may use recurrent state $(n,a)$. While $n>0$, the transition is
 
 $ T(n,a)=(n-1,n a). $
 
-When $n=0$, the state is terminal and $a$ is observed. The important point is not this particular encoding: repeated computation advances through immutable later facts instead of destructive same-epoch self-dependence.
+When $n=0$, the state is terminal and $a$ is observed. Each step depends on the preceding step rather than modifying its own input in place.
 
-=== Mutable state as succession
+=== Changing state over time
 
-DOC represents mutation as succession of logical facts. Work in epoch $t$ reads a complete value belonging to that epoch; environmental or derived authority may publish the later value used by epoch $t+1$. An already consumed premise does not retroactively change beneath active work.
+A change is represented as a new logical fact. Work in epoch $t$ reads complete values from that epoch; the next epoch may use a newly published value. Active work must not see its already-consumed inputs change underneath it.
 
-The finite core's single derived producer is an authority normal form, not a claim that only one person, process, or device may contribute. Multiple contributors may publish distinct source or proposal states, and one explicit merge, transaction, priority, lattice, or adjudication definition may produce the authoritative conclusion. What DOC cannot infer is which conflict rule the application intends. Retaining every completed epoch is not automatic: recurrence policy must state which history remains rooted and which old materializations may be reclaimed.
+Each derived state has one authoritative definition, but many contributors may supply separate proposals. An explicit merge, priority, transaction or other conflict rule produces the authoritative result. DOC cannot infer the intended conflict policy. Retention rules also determine which past values remain available and which storage can be reclaimed.
 
 === Universality of the recurrence extension
 
@@ -784,11 +784,11 @@ be an ordered sequence of immutable, individually well-formed graph versions.
 
 An in-flight result captured under graph generation $k$ may publish only while that generation remains current. Retirement removes the old graph's logical roots after active observations release them; ordinary reachability then governs physical reclamation. A newly introduced source uses its declared initial fact and marks its user region affected. A stable name that changes between source and derived authority is likewise affected rather than reused. A newly introduced or structurally changed derived state begins as a repair obligation.
 
-=== Operational semantic-key example
+=== Example: deciding whether a result can be reused
 
 Consider a derived state with stable name `tax`, one premise `income`, and declared integer value domain. In graph version $G_k$, the builder installs a definition equivalent to `round(income * 20 / 100)` and assigns semantic key `tax-rule-v3`. A later graph version may replace its source code with a refactored implementation while retaining `tax-rule-v3` *only if the builder's compatibility process certifies the same mapping over the declared domain and the ordered premise identities remain unchanged*. In that case the retained `tax` value may seed the candidate graph.
 
-If the policy changes to 22%, the builder assigns a different key such as `tax-rule-v4`; `tax` is then affected and its dependent region is repaired before commit. If the builder cannot establish compatibility—for example because a host function changed and no trusted equivalence certificate is available—the safe action is the same: treat the definition as changed and do not reuse its derived value. DOC therefore does not solve arbitrary function equivalence. The semantic key is an externally justified certificate identifier whose practical burden belongs to the compiler, build description, or application that creates graph versions.
+If the rate changes to 22%, a different key such as `tax-rule-v4` marks `tax` and its dependents for repair. If equivalence cannot be established, treat the definition as changed even if its name is unchanged. A semantic key identifies a compatibility claim justified by the compiler or graph builder; it does not solve arbitrary function equivalence.
 
 #theorem([Conditional graph-version commit agreement], [Under the stated compatibility contract, every successful commit to $G_(k+1)$ has the same stable values as constructing $G_(k+1)$ from its complete validated candidate source environment (including compatible carried facts and explicitly supplied new or changed facts) and evaluating it completely from scratch. Retained compatible values change cost, not meaning.]) <thm:graph-commit>
 
@@ -802,9 +802,9 @@ Let $mu^*$ be complete from-scratch evaluation of $G_(k+1)$ from its complete va
 
 == Dynamic dependency generation and evolution <sec:dynamic-generation>
 
-A dependency description need not enumerate every state before the program begins. Consider a compiler that first reads a list of source files: the length and contents of that list determine which files require analysis. The analysis of independent files can proceed without a prescribed sequential order. This is different from changing the contents of a file while keeping the same graph. It is also different from choosing a branch of a pure expression: a conditional may read a different branch without changing the declared premise sequence.
+Some dependencies depend on an input. A compiler may first read a list of files; the list determines which analyses exist, and independent files can be analyzed in parallel. This differs from changing a file's contents in a fixed graph, or selecting a branch of an expression whose declared dependencies remain fixed.
 
-There are three distinct forms of dynamic computation in addition to fixed-graph repair. A runtime-sized independent family is a finite collection of computations whose cardinality is a value. A graph-generation operation determines which logical states and ordered premises exist in a subsequent admitted version. Recurrence introduces dependencies across successive logical epochs. A change of physical worker count or device does not change any of these logical dependencies.
+Beyond repair in a fixed graph, DOC distinguishes three forms of dynamic computation: an input-sized family of independent calculations; generation of a new graph with different states or dependencies; and recurrence across successive epochs. Changing the number or kind of physical processors is separate from all three.
 
 #definition([Finite input-dependent generation], [Fix a typed, settled input snapshot $x$ and a pure deterministic generator $Phi$. For an admitted input, $Phi(x)=(G_x,sigma_x)$ terminates and constructs a finite well-formed acyclic graph with a complete typed source environment $sigma_x$. The generator has no read access to an unsettled candidate result from its own construction. State identities are unique within the candidate; identities retained across versions obey the compatibility contract of @def:graph-commit. Any source fact different from a compatibly carried fact must enter through an explicitly validated candidate assignment, not silent reinterpretation of the old value. A generator may reject an inadmissible input without installing a candidate. The existing graph and its committed observation remain authoritative until a successful private stabilization and atomic commit. Admission and commit refer to the same source snapshot and expected generation; superseded work is rejected or ordered as a distinct new interaction.]) <def:dynamic-generation>
 
@@ -816,25 +816,25 @@ For example, a settled natural number $n$ and a typed collection of $n$ inputs m
 Determinism of the terminating generator fixes the graph and source environment for the given snapshot. A from-scratch seed activates every derived state. To reuse, first validate the candidate identities, domains, ordered premises and semantic keys as in @thm:graph-commit; explicitly install the complete candidate source environment. Mark every incompatible or newly introduced derived state and its transitive users, and all derived users reachable from source facts that differ or are newly introduced, as affected. If any other retained value is not justified, activate it and its users too. In candidate topological order every remaining inactive derived state has compatible unchanged premises and a satisfying retained value. This supplies a repair-admissible seed; alternatively initialize from scratch. Apply @thm:finite-stabilization to the resulting fixed finite graph. Its unique stable valuation is complete reevaluation from $sigma_x$. Publication exposes only this stable candidate; a rejected, failed, or superseded candidate does not publish. This proof concerns one admitted construction and its stabilization. A finite sequence of such successful interactions is schedule-independent by induction when each next snapshot is determined by prior stable observations and fixed input facts, with the interaction order fixed. It does not assert independence from conflicting source-update orders, termination of a generator outside its domain or of an unbounded succession of versions.
 ])
 
-A sequence of generated versions therefore composes the finite kernel rather than modifying the frontier rule during an episode. This construction is conditional: it neither discovers arbitrary hidden dependencies in opaque functions nor promises termination of arbitrary graph-generating recursion. Native runtime-sized family evaluation and bounded graph replacement exercise different parts of this construction, not evidence that unrestricted dynamic graph generation is implemented.
+Generated versions reuse the finite repair rule rather than changing it during an episode. The construction does not discover arbitrary hidden dependencies or guarantee that every graph generator terminates. Native family and graph-replacement tests cover bounded cases, not unrestricted dynamic graph generation.
 
-= Realization contracts and boundaries
+= Execution contracts and limitations
 
-Authority, logical availability, and physical lifetime are not extra instructions in the finite repair rule. They are constraints on realizations that preserve the rule's observations.
+This section states what physical execution must preserve: who may publish a value, when it must remain available, and when it can be released. These requirements constrain implementations without adding instructions to the finite repair rule.
 
 == Logical availability and safe realization
 
 === Logical authority and immutable publication
 
-The partial-map representation gives one logical producer to every derived state. Source batches have environmental authority. Placement may move the physical executor or storage location, but it must not create a second logical producer for the same conclusion.
+Each derived state has one logical producer, and source updates provide environmental facts. Moving computation or storage to another resource must not create a second authority for the same result.
 
-A conforming realization evaluates candidates privately and publishes complete immutable values. A reader observes either the previous complete materialization or the next complete materialization, never a partially mutated object. This distinction between logical authority and physical ownership permits many memory implementations without changing program meaning.
+An implementation evaluates work privately and publishes complete immutable values. A reader sees the previous complete value or the next complete value, never a partially modified object. The same rule applies regardless of how memory is managed.
 
 === Logical availability and physical residency
 
 #definition([Logical availability], [A logical value is available while the program's current state, a permitted observation, retained recurrence policy, active work, or an admitted external root still entitles it to be observed or consumed. A realization preserves that availability by retaining either a usable complete materialization or sufficient authoritative information to reconstruct an observationally equivalent complete value before use.]) <def:availability>
 
-@fig:logical-availability distinguishes residency, reconstruction, and reclamation. A logically available value need not remain resident in its current physical form. A realization may evict, spill, compress, deduplicate, fuse, or discard a reconstructible derived materialization. It may retain current sources, a checkpoint, or another authoritative representation from which the same value can be recovered. Once a value has been pinned by an active observation, evaluation, publication, or transport, that complete physical object remains protected until the use finishes even if its state slot is concurrently evicted or replaced.
+@fig:logical-availability distinguishes a value's logical availability from where it is stored. A value may be discarded or moved if authoritative information is sufficient to reconstruct the same complete value before use. Once active work or a reader has captured a complete physical object, that object remains protected until the use finishes, even if the state's current value is replaced.
 
 #diagram(132pt, [
   #dnode(12pt, 8pt, [logical value available], w: 124pt, fill: greenfill, stroke: green, size: 7.8pt)
@@ -854,7 +854,7 @@ A conforming realization evaluates candidates privately and publishes complete i
   #darrow(296pt, 108pt, 338pt, 108pt)
 ], [The model determines logical availability. The realization chooses residency, reconstruction, and reclamation while protected uses keep complete physical objects alive.]) <fig:logical-availability>
 
-=== Safe-realization contract
+=== Requirements for safe execution
 
 A conforming safe realization must:
 
@@ -865,17 +865,17 @@ A conforming safe realization must:
 5. prevent dangling access after logical replacement or physical eviction;
 6. eventually reclaim physical materializations that remain unreachable under the stated reclamation-progress assumption.
 
-Tracing from declared roots is one canonical implementation. Ownership, regions, reference counting, arenas, uniqueness, hardware-managed storage, recomputation, durable checkpoints, or hybrid collectors are also possible if they preserve the same observational and safety obligations. Ordinary DOC programs need not contain pointer arithmetic, manual deallocation, cache-residency controls, or physical ownership transfers.
+Tracing, ownership, regions, reference counting, arenas, recomputation and other memory-management methods may satisfy the same requirements. Ordinary application code need not manage physical pointers, storage residency or deallocation merely to express dependencies.
 
 === What automatic reclamation does not mean
 
-Dependency supplies useful reachability and reconstruction structure, but it is not itself a garbage collector or storage policy. The realization must implement roots, protected reads, publication atomicity, reconstruction admission, and reclamation. Nor does automatic reclamation imply a universal memory bound. A program may intentionally retain an unbounded recurrence prefix, audit history, or other logically available information; a runtime may change its physical representation but cannot discard information still required by policy.
+Dependencies help identify which values remain needed and how discarded values can be reconstructed, but they are not a memory manager by themselves. The runtime must protect active uses and reclaim unreachable storage safely. No fixed memory bound follows if the application intentionally retains an unbounded sequence of results.
 
 #boundary([Memory-safety ceiling], [DOC can make physical lifetime and cache residency unnecessary in ordinary application code while still requiring an explicit runtime mechanism. It prevents dangling use only when the realization satisfies protected publication, reconstruction, and reclamation obligations; it does not promise bounded storage for intentionally retained logical information.])
 
 == Placement over arbitrary resources
 
-@fig:placement shows the separation between stable logical roles and movable physical resources. The logical program does not contain today's machines. For placement, define role-tagged physical entities
+@fig:placement distinguishes logical roles from the resources that carry them. A program does not name the machines used to execute it. The following set identifies the roles of storing a value or evaluating a definition:
 
 $ L_G={upright("value")(s) | s in S} union {upright("eval")(d) | d in D}. $
 
@@ -883,7 +883,7 @@ Let $R_t$ be the resources available at physical time $t$. The bounded single-au
 
 $ pi_t:L_G arrow.r (R_t union {bot}), #h(1.5em) gamma_t:L_G arrow.r NN. $
 
-A role may be temporarily unassigned during join, reassignment, drain, or fail-stop recovery. Replicated authority is not represented by this profile and requires explicit policy. Value storage and definition evaluation may be co-located or separated without changing $G$, $nu$, or logical observations. A resource may represent a CPU core, accelerator, process, machine, storage node, cluster region, or future dependency-native mechanism.
+A role may be temporarily unassigned during resource changes or recovery. This profile assumes one authority per role; replicas need additional policy. Storage and evaluation may share a resource or be separated without changing $G$, $nu$ or logical observations. Resources may be CPU cores, accelerators, machines or storage nodes.
 
 #diagram(174pt, [
   #dpanel(8pt, 8pt, 188pt, 148pt, [Logical graph unchanged], stroke: accent)
@@ -910,15 +910,15 @@ A role may be temporarily unassigned during join, reassignment, drain, or fail-s
 
 === Dependency transport and message admission
 
-When a definition and one of its premise values are placed at different resources, the dependency becomes a communication obligation. The bounded wire profile carries logical state identity, committed source epoch, placement-role key, placement generation, checksum, and an immutable scalar value. Authentication and safe content references are production extensions of the same admission boundary, not new logical identities in $G$.
+If a definition and a required value are on different resources, their dependency requires communication. The receiving resource must be able to establish the value's logical identity, epoch, role and generation, as well as its integrity. The transport representation and authentication mechanism are implementation choices.
 
-Reliable delivery may still be delayed, duplicated, or reordered. A receiver therefore admits a value only for the expected role and current placement generation. An older source epoch is stale; a duplicate value for the same epoch is harmless; a different value for the same state, role, and epoch is a conflict. A derived candidate may publish only after its role-generation token remains current.
+Even reliable communication may be delayed, duplicated or reordered. Accept values only for the expected role and current generation. Older epochs are stale; identical duplicates for the same epoch are harmless; differing values for the same identity, role and epoch are a conflict. A derived result may publish only while its role token remains valid.
 
 The transport contract specifies admission obligations for a realization that places premises and definitions on different resources. The current local CPU and GPU validation does not establish a production multi-host transport implementation.
 
-=== Location-transparent observation
+=== Observing values without knowing their location
 
-An observation names a logical state, not a machine or service instance. A conforming ingress may satisfy it by returning a valid local materialization, retrieving a valid remote materialization, or stabilizing the required ancestor region and then returning its value. These alternatives must agree on the stable logical value. One logical endpoint therefore need not mean one physical server, and a requested result need not be stored everywhere.
+An observation names a logical state rather than a machine. The runtime may obtain its value locally, retrieve it remotely, or compute the required dependencies. Each path must return the same stable value; the result need not be stored on every machine.
 
 === Generation authority
 
@@ -926,9 +926,9 @@ Each assigned physical role $ell$ has a placement generation. Work captures a to
 
 $ pi_t(ell)=r #h(0.5em) upright("and") #h(0.5em) gamma_t(ell)=g. $
 
-Publication is accepted only while the token remains admissible. Reassignment, drain, or failure first advances $gamma_t(ell)$ and may make $pi_t(ell)$ undefined, so late work from the previous resource cannot publish. The wire envelope also binds a stable key for $ell$; a generation number detached from its role is insufficient authority.
+A result may publish only while its token is valid. Reassignment, drain or failure advances $gamma_t(ell)$ and may leave $pi_t(ell)$ undefined, preventing late work from the old resource from publishing. A generation must be tied to the role it identifies.
 
-=== Bounded elastic transparency
+=== Changing resources without changing results
 
 #definition([Placed-epoch conformance], [A physical execution of one finite logical epoch is conforming when: (1) transport copies immutable materializations tagged with source epoch, role, and placement generation but does not alter their logical values; (2) every non-discarded derived publication has a conclusion $d$ that is currently active and belongs to $R(A)$, equals $f_d$ applied to the committed logical pre-valuation of that source epoch, and carries a currently admissible role token; (3) join, reassignment, and graceful drain change only $pi_t$, $gamma_t$, and physical copies, never $G$, source facts, or logical definition authority; and (4) after finitely many placement changes, every required transport and active logical role eventually completes.]) <def:placed-conformance>
 
@@ -946,31 +946,31 @@ The replacement execution begins from the same sources as complete reevaluation.
 
 These are conditional recovery obligations, not a claim that the current local native execution profile implements a general distributed recovery service.
 
-=== Locality and live scaling
+=== Locality and scaling
 
-Dependency edges reveal potential communication and ready-frontier independence. A placement policy may consider computation cost, value size, update frequency, memory pressure, latency, failure domains, accelerator suitability, and resource capacity. Frequently interacting regions may be co-located; costly independent regions may be spread across available resources.
+Dependencies identify which values may need communication and which computations can run independently. Placement may consider computation cost, data size, memory, latency, resource capacity and failures. Related work can stay close together; independent work can use different resources.
 
 Adding resources enlarges $R_t$ while leaving application graph $G$ unchanged. A conforming realization may rebalance future definition roles over the enlarged resource set. Graceful removal requires stopping new assignments, invalidating obsolete generations and retiring protected uses; fail-stop removal additionally requires repair of lost derived values from surviving authoritative information. These are obligations for a placed realization, not a guarantee of live scaling by the current local native implementation.
 
-#principle([Scaling as placement], [The programmer supplies logical relationships and access to resources. The realization decides whether, where, and when independent work should move. Live horizontal scaling is therefore a placement process over the graph, not a claim that transport cost, capacity limits, or failure policy disappear.])
+#principle([Scaling without changing the program], [The programmer declares relationships and supplies access to resources. The realization decides how to distribute independent work. Adding resources need not change the logical graph, but communication, capacity and failure costs still matter.])
 
 #boundary([Distribution boundary], [The conditional placed-realization profile covers finite joins, graceful drains, and bounded fail-stop reconstruction under surviving source authority, eventual resource availability, reliable eventual transport, generation admission, and a final quiescent interval. Network partitions, election, quorum, replica consistency, stale-read policy, Byzantine behavior, and irreversible external effects remain explicit distributed-system policy.])
 
 == Distribution and application structure
 
-Ordinary DOC programs name logical states and definitions rather than machines, routes, topics, shard identifiers, or worker counts. The placed realization turns remote premise relations into transport obligations and may choose eager propagation, demand-driven stabilization, batching, co-location, or migration without changing the logical graph.
+DOC programs name logical states and definitions instead of machines, routes, topics, shards or worker counts. A distributed realization may choose how to transfer values, batch work or move computation while preserving those dependencies.
 
-Where a message broker is used only to notify already-known dependents that current state changed, the users induced from $Delta$ already define that routing relation. A realization may transport changed logical values or activation information directly along placed dependency obligations. A sound cutoff proof at an intermediate state can stop the wave before it reaches more distant consumers.
+If a broker only notifies known dependents that a current value changed, the dependency graph already identifies those dependents. A realization can route values or repair notifications along these relationships. An equal intermediate result may stop further propagation.
 
-#principle([Brokerless current-state propagation], [For communication whose only purpose is to maintain current derived state, application-visible producer, topic, subscription, and consumer-routing structure need not duplicate relationships already present in $Delta$. Consumers observe logical outputs while the realization routes what is required to justify them.])
+#principle([Current-state propagation], [When communication serves only to maintain derived values, applications need not duplicate their dependency graph with producer, topic and subscription definitions. The realization routes the information needed for stable observations.])
 
-This claim is deliberately narrower than replacing a durable event log. Ordered replay, independent consumer offsets, audit retention, ingestion buffering, historical queries, and exactly-once irreversible actions are different semantics. DOC can use a log or broker at an explicit boundary; it does not equate current-state dependency propagation with retained event history.
+This does not replace durable event logs. Replay, independent consumer offsets, audit history, buffering and exactly-once external actions require other semantics. A log or broker can still be used where those guarantees are needed.
 
-The intended long-term architecture is one logical application graph. Runtime-created processes, containers, storage partitions, or accelerator jobs remain useful physical units for isolation and capacity, but they need not become programmer-managed microservices that duplicate logical dependencies through APIs and message routes. Explicit service boundaries remain appropriate for public contracts, security domains, independently governed systems, legal isolation, distinct failure policy, or irreversible effects.
+One logical application graph can span multiple execution units without requiring every unit to become a separately programmed service. Explicit service boundaries remain useful for security, public interfaces, independent governance, isolation, failure policies and irreversible effects.
 
 == Effects and external interaction
 
-Under the standing finite-kernel assumptions, several practical concerns fit without changing the core. Nondeterministic observations enter as source updates. Recoverable absence and failure may be represented by typed option or result values. Private work cancelled before publication has no logical effect; a realization may leave its obligation active or let a later source epoch supersede it.
+Nondeterministic inputs enter as source updates. Recoverable absence or failure can be represented by typed option or result values. Cancelled private work has no published effect; its obligation must remain valid or be handled by an explicitly admitted later interaction.
 
 Irreversible interaction remains different. For file publication, payments, network commands, device control, or other externally visible actions, the canonical boundary is:
 
@@ -980,11 +980,11 @@ Irreversible interaction remains different. For file publication, payments, netw
 4. external execution;
 5. durable outcome recording and application-specific retry, deduplication, or reconciliation.
 
-#boundary([Exactly-once honesty], [A crash after an external system accepted an action but before the local committed outcome was recorded leaves the journal *in flight*. The runtime deliberately does not retry automatically or claim exactly-once behavior. The external system's idempotency support, a reconciliation query, or explicit operator policy must resolve the uncertainty. Dependency can explain why an effect is proposed; it cannot infer authorization, rollback, or external atomicity.])
+#boundary([External effects and exactly-once guarantees], [A crash after an external service accepts an action but before its outcome is recorded leaves the attempt uncertain. Retrying may duplicate the effect. Idempotency, reconciliation or explicit policy must resolve that uncertainty; dependencies alone cannot guarantee exactly-once execution or external atomicity.])
 
-== Four worked interpretations
+== Examples of the model
 
-These interpretations use the same finite semantics. They differ in value types, local transformations, granularity, and effect boundaries.
+The following examples use the same finite repair rule with different value types, functions and effect boundaries.
 
 === Compiler - worked from source batch to observation
 
@@ -998,37 +998,35 @@ U  = optimize(P, O)
 B  = generate(U)
 ```
 
-An edit installs one atomic source batch changing $T$. Direct users of $T$ enter $A$. The dependency-minimal active frontier may initially contain `parse` alone. When `P` changes, its users become active; independent `diagnose`, `public_interface`, and `optimize` work may then share a frontier if their other premises are settled.
+An edit changes $T$ in a source update and adds its direct users to $A$. Initially, only `parse` may be ready. If `P` changes, `diagnose`, `public_interface` and `optimize` may run independently once their other inputs are settled.
 
-If the cutoff predicate proves the edited implementation's exported interface $I$ equal to the retained interface, users outside the module that depend only on $I$ are not activated. Diagnostics may still change, and the local optimized unit may still require regeneration. Observation of $B$ or $D_g$ waits for stabilization of the whole finite graph, or equivalently of the appropriate ancestor-closed induced subprogram in a demand-restricted realization. Writing an object file, invoking an external tool, or publishing diagnostics to another system remains an explicit effect boundary.
+If the exported interface $I$ is proven unchanged, code that depends only on that interface need not be rebuilt. Diagnostics and local optimized code may still change. Observing $B$ or $D_g$ requires stabilization of the whole graph or its requested dependency region. File writes, external tools and publication to other systems remain explicit effects.
 
-This one example exercises the entire finite pattern: sources, typed local definitions, activation, ready-frontier parallelism, private evaluation, equality cutoff, retained descendants, and stable observation.
+The example shows how the same dependencies support selective recomputation, reuse, independent execution and stable results.
 
 === Build system
 
-Source files, configuration values, tool identities, generated artifacts, and test results form states. Definitions encode pure build transformations or intended external actions. A changed file activates only dependent targets. A rebuilt interface proven equal by the cutoff predicate prevents downstream activation. Retained artifacts are semantic caches only when their logical state is stable. Remote builders are placements of evaluation roles, not separate application semantics; file publication and external compiler invocation still need effect discipline.
+Source files, configuration, tool identities, build outputs and test results form states. Definitions describe pure transformations or the intention to perform an external action. A changed file marks its direct dependents for repair; an unchanged interface can prevent downstream rebuilding. Remote execution does not change these logical dependencies. Actual file publication and tool invocation require effect handling.
 
 === Maintained query
 
-Base records and parameters are source states; filtered sets, joins, aggregates, and views are derived states. A transaction activates reachable operators. A sound cutoff proof at an aggregate or materialized boundary may stop propagation. Specialized delta operators and indexes may optimize local definitions without changing the global dependency meaning. Distinct proposal states and an explicit merge can represent multiple contributors, while durable transaction history, isolation, and conflict policy remain database concerns beyond the finite core.
+Records and query parameters are sources; filters, joins, aggregates and views are derived states. Updates trigger repair along dependencies. An unchanged aggregate can stop propagation. Specialized incremental operators and indexes can optimize local work. Transaction history, isolation and conflict policy remain separate database concerns.
 
 === Long-lived information workflow
 
-Evidence items, extracted facts, classifications, plans, and reports become logical states. New evidence repairs only conclusions that depend on it. Expensive independent analyses form ready frontiers and may be placed over available resources. Human approval, audit retention, external publication, and nondeterministic tool access are explicit observation, retention, or effect boundaries rather than hidden consequences of dependency.
+Input facts, classifications, plans and reports become states. New information repairs only dependent results. Expensive independent analyses can run concurrently on available resources. Human approval, audit retention and nondeterministic tools remain explicit boundaries.
 
-Across these examples, the common operation is explicit: retain conclusions together with their declared premises, then repair only the affected dependency region after a committed source change.
+In each case DOC retains valid results, identifies the effects of an input change and finds independent work using the same dependency graph.
 
-= Experimental validation and reproducibility <sec:validation>
+= Validation and measured performance <sec:validation>
 
 == Runtime conformance
 
-The implementation is subordinate to the model. Its normative direction is
+The model defines what implementations must preserve:
 
 ```text
 model -> observable obligations -> runtime refinement
 ```
-
-not the reverse.
 
 #definition([Finite interaction-trace conformance], [Let $eta$ be any finite admissible sequence of committed source batches, stable observations, and immutable graph-version commits beginning from $(G_0,Q_0)$. A physical realization $P$ conforms when
 
@@ -1036,35 +1034,35 @@ $ upright("Obs")_P(eta)=upright("Obs")_(upright("DOC"))(G_0,Q_0,eta). $
 
 $eta$ is a mathematical test sequence, not retained application history and not a component of $G$ or $Q$. Internal schedules, materializations, cache states, reconstruction steps, placements, and reclamation events may differ.]) <def:trace-conformance>
 
-This definition unifies repeated source updates, observations, and graph replacement without adding a history calculus to DOC. Recurrent observations are ordinary observations of epoch-indexed logical states within a finite demanded prefix.
+The definition covers source updates, observations and graph replacement. Recurrent observations are ordinary observations of states indexed by their logical epoch. The sequence is only a way to compare behavior, not another component of the program.
 
-=== Native conformance profile
+=== Implementation evidence
 
-The DOC compiler emits native executables for admitted programs. The runtime separates source authority, dependency-minimal work selection, candidate evaluation and stable publication. CPU is the default execution backend; explicit CPU execution uses the same finite repair semantics. GPU-enabled executables also support strict accelerator admission and automatic heterogeneous placement. Automatic placement partitions eligible independent work using resource availability and bounded eligibility and granularity policies. It does not promise optimal placement, and device failures during an admitted attempt do not authorize silent replay or partial publication.
+Execution tests exercise the same observable semantics on CPU and supported physical GPU workloads, including independent work across resources. Execution choices must preserve the results, and a failed attempt must not expose incomplete results. The model does not prescribe a scheduler or a device-selection policy.
 
-The native qualification exercises compiler reproduction, source validation, demand and repair, CPU and GPU numerical parity, recurrence policy, graph replacement, resource bounds, allocation failure, device-loss retirement and atomic rejection of failed candidates. These are bounded tests, not an implementation of every conditional realization contract. In particular, local tests do not establish production multi-host execution, arbitrary external effects or universal safety for external code.
+Tests cover compiler reproduction, typed inputs, repair and demand, numerical agreement, recurrence, graph replacement, resource failures and rejection of incomplete results. These tests cover bounded execution profiles, not every conditional realization contract or a production distributed system.
 
-== Native empirical validation <sec:native-evidence>
+== Measured performance <sec:native-evidence>
 
-The measured profile uses the native compiler and runtime at source revision `dbead7725a12cadf1bcca0861f3f7dc1bd141c20`. The qualification executed five workloads: integer addition, polynomial evaluation, a 32-step modular map, staged sorting and staged reduction. Each output was checked against its independent numerical oracle. The input determines the number of logical family members; no application-authored worker or dispatch count is needed.
+Measurements at source revision `dbead7725a12cadf1bcca0861f3f7dc1bd141c20` cover addition, polynomial evaluation, a 32-step modular map, staged sorting and staged reduction. Independent numerical calculations check the outputs. Inputs determine the number of logical computations; application code does not specify worker counts.
 
 #figure(
   table(
-    columns: (1.65fr, 1fr, 1fr, 1fr, 0.85fr),
-    table.header([*Workload (lanes)*], [*CPU 1 (ms)*], [*GPU (ms)*], [*Auto (ms)*], [*Auto speedup*]),
-    [Polynomial (65,536)], [4.71891], [1.61191], [1.64837], [2.86$times$],
-    [Modular map (65,536)], [25.82852], [2.02026], [2.02320], [12.77$times$],
-    [Modular map (262,144)], [102.50870], [7.73503], [7.74803], [13.23$times$],
-    [Staged sort (65,536)], [932.42641], [413.39078], [405.17531], [2.30$times$],
-    [Staged reduction (65,536)], [3.56427], [5.45969], [4.13549], [0.86$times$],
-    [Addition (64)], [0.00364], [0.22833], [0.22635], [0.016$times$],
+    columns: (1.8fr, 1.1fr, 1.65fr, 1fr),
+    table.header([*Workload (lanes)*], [*One CPU worker (ms)*], [*CPU and GPU available (ms)*], [*Speedup*]),
+    [Polynomial (65,536)], [4.71891], [1.64837], [2.86$times$],
+    [Modular map (65,536)], [25.82852], [2.02320], [12.77$times$],
+    [Modular map (262,144)], [102.50870], [7.74803], [13.23$times$],
+    [Staged sort (65,536)], [932.42641], [405.17531], [2.30$times$],
+    [Staged reduction (65,536)], [3.56427], [4.13549], [0.86$times$],
+    [Addition (64)], [0.00364], [0.22635], [0.016$times$],
   ),
-  caption: [Representative native warm epoch or epoch-sum medians in milliseconds. GPU denotes strict physical execution; Auto denotes automatic backend selection. Speedup is CPU 1 divided by Auto, calculated before rounding. Slower cases are included.],
+  caption: [Representative median times after the initial round. The comparison is between one CPU worker and execution with CPU and GPU resources available. Availability does not imply that both devices execute every operation. Speedup is the one-worker time divided by the second measurement.],
 ) <tab:native-physical>
 
-The run used four admitted host CPU workers and one selected physical NVIDIA Tesla T4. Each configuration used three fresh processes with repeated epochs or rounds. Warm samples exclude the initial epoch or round and device initialization, but include measured source ingress, evaluation and publication. Staged algorithm epoch-sums exclude separately measured host orchestration. A family setting has 15 warm samples, a modular-map setting has 12, and each sort or reduction setting has three. These are descriptive medians, not population estimates. The complete matrix covers 19 workload sizes, 1,827 numerical observations, 399 benchmark processes, 114 physical sessions and 4,374 physical scaling dispatches. The largest family contains 4,194,304 logical members, not that many simultaneous physical threads.
+The experiment used up to four host CPU workers and one selected NVIDIA Tesla T4. Each configuration used three fresh processes with repeated rounds or epochs. Timings exclude the initial round and device startup, but include input ingress, evaluation and publication; staged algorithms exclude separately measured host orchestration. Family, modular-map and sort or reduction settings have 15, 12 and 3 warm samples respectively. These medians describe the samples, not a population estimate. The complete experiment spans 19 workload sizes, 1,827 numerical observations, 399 processes, 114 physical sessions and 4,374 GPU scaling dispatches. The largest family has 4,194,304 logical members, not that many simultaneous hardware threads.
 
-The results demonstrate that coarse admitted work can benefit from local accelerator execution, while cheap operations and small or fine-grained work can be slower than serial CPU execution. They do not establish universally better performance, optimal automatic scheduling, multi-device scaling or distributed throughput. The model and its mathematical arguments do not depend on these particular timings.
+Large or expensive independent computations can benefit from acceleration. Small additions and reductions may instead be slower than execution on one CPU worker. The measurements do not establish optimal scheduling, universal speedup, multi-device scaling or distributed throughput.
 
 = Limitations
 
@@ -1107,19 +1105,19 @@ Static differentiation takes a different route by deriving change functions for 
 
 Persistent incremental traces also create storage-management problems. Hammer and Acar study memory management specifically for self-adjusting computation @hammer2008memory. DOC's logical-availability contract is intentionally less prescriptive: it states what must remain observable or reconstructible, while reclamation strategy belongs to a conforming realization. Minsky's counter-machine model supplies the classical universality basis used only for the forward recurrence construction @minsky1967.
 
-The assessable technical claim is therefore limited to the finite factorization proved in @thm:finite-stabilization and its explicitly separated extensions: a persistent typed logical-state graph $G=(S,Delta)$; a retained valuation $nu$; a transient repair-obligation set $A$; dependency-minimal ready states; arbitrary nonempty ready-frontier subset selection from one settled pre-state; atomic publication of changed conclusions; and a one-way sound cutoff predicate whose always-false implementation remains correct. The experimental validation in @sec:validation asks whether this factorization is coherent, executable, and useful as a generic semantic boundary—not whether it dominates specialized incremental systems.
+DOC's defining combination is a declared persistent dependency graph, retained values, a temporary set of repair obligations, and a repair rule that identifies independent ready computations. The finite proof establishes what all legal maximal schedules have in common; the extensions and measurements have separate assumptions and limits. The experiments in @sec:validation test bounded behavior, not superiority over specialized incremental systems.
 
 = Conclusion
 
-The finite model makes dependency structure, retained values, and repair obligations explicit. Its compact representation is
+DOC makes dependencies, retained values and work that may need repair explicit. The finite model is
 
 $ G=(S,Delta), #h(2em) Q=(nu,A). $
 
-A program is a family of typed logical states and partial local definitions. A stable valuation agrees with current sources and every required definition. A source change adds induced users to the current repair obligations. One transition selects any subset of the dependency-minimal active frontier, evaluates it from a common settled pre-state, and publishes complete candidates together. Candidates not proven equal propagate; a sound equality proof stops the wave.
+The graph defines inputs and their computed results. A source update marks direct dependents for repair. Ready definitions can run independently, reading the same settled values before publishing changed results together. Proven-equal results stop propagation along their own outgoing dependencies. The same rule supports initial evaluation, selective recomputation, reuse and implicit parallelism.
 
-The finite kernel deliberately contains only the persistent graph, retained valuation, repair obligations, and transition relation. Input-dependent generation, recurrence, graph replacement, and physical placement are separate layers with additional assumptions. Publication, reclamation, transport, authority, reconstruction, and effects therefore remain explicit contracts rather than consequences silently attributed to the finite theorem.
+Recurrence, graph generation, changing graphs and physical execution extend the finite rule under additional assumptions. Memory management, communication, authority, recovery and external effects remain explicit contracts.
 
-DOC does not claim universal speedup or distributed-systems guarantees. Its contribution is the specific finite repair semantics proved here, together with separately stated extension and realization contracts and an executable implementation that tests those boundaries.
+The programmer describes relationships; the runtime determines how to execute the independent work they expose. This supports autonomous parallelism without promising universal acceleration or treating distributed-system guarantees as consequences of dependency alone.
 
 #set heading(numbering: none)
 
@@ -1212,7 +1210,7 @@ The sequence is a meta-level conformance test, not stored history or logical con
 
 = Appendix B. Terminology <app:terminology>
 
-@tab:terminology consolidates the terms used for logical state, repair, graph versions, observation, and physical placement so that similarly named concepts are not conflated.
+@tab:terminology summarizes the technical terms used throughout the model.
 
 #set text(size: 8.65pt)
 #set table(inset: 2.8pt)
@@ -1225,14 +1223,14 @@ The sequence is a meta-level conformance test, not stored history or logical con
   [Derived state], [State in the domain of $Delta$.],
   [Definition], [Ordered premises and one local transformation whose conclusion is the map key.],
   [Valuation], [Current optional value at every logical state.],
-  [Active set], [Transient set of definitions that may require reconsideration in one epoch.],
-  [Ready frontier], [Dependency-minimal active definitions; independent next work.],
+  [Active set], [Temporary set of derived states that may need recomputation.],
+  [Ready frontier], [Active definitions with no active dependency ancestor; independent work ready to run.],
   [Repair-admissible], [All sources are materialized and every inactive derived state is materialized and locally satisfied.],
   [Stabilization], [A maximal sequence of valid frontier-subset transitions from a repair-admissible seed; the theorem establishes a unique stable result.],
   [Cutoff predicate], [A decidable sound test that may prove two values equal; always-false is valid and causes conservative propagation.],
-  [Expansion], [Boundary-equivalent refinement of one definition into a finite DOC subgraph.],
-  [Logical availability], [Entitlement to observe or consume a value, preserved by residency or authoritative reconstruction.],
-  [Physical residency], [Current presence of one materialized representation; a realization choice, not a component of $Q$.],
+  [Expansion], [Splitting a definition into a finite subgraph with the same result for every valid boundary input.],
+  [Logical availability], [A value remains obtainable when required, either directly or by reconstructing it from authoritative information.],
+  [Physical residency], [Whether a complete representation is currently stored; not a component of $Q$.],
   [Placement generation], [Physical authority token changed by reassignment or drain; not a logical value revision.],
 ),
   caption: [Terminology used throughout the model.],
@@ -1244,7 +1242,7 @@ The sequence is a meta-level conformance test, not stored history or logical con
 
 = Appendix C. A finite typed expression instance <app:typed-instance>
 
-This appendix makes the abstract local transformation of @def:local-definition concrete. It is a small first-order pure expression instance, not a new definition of DOC, a complete programming-language specification, or a restriction on the general state domains. The same program representation, repair configuration and frontier-subset transition remain unchanged. The purpose is to show how a local definition can be admitted without treating its implementation as an opaque callback.
+This appendix gives a concrete example of the local transformations defined in @def:local-definition. It uses a small pure expression language to illustrate typing and evaluation without changing the DOC model or prescribing a complete programming language.
 
 == C.1 Syntax, typing, and evaluation
 
@@ -1281,7 +1279,7 @@ The evaluation judgment `rho |- e ⇓ v` means that `e` evaluates to `v` in the 
 Proceed by structural induction on the finite expression. Literals and variables have unique values in their declared domains by construction. For an arithmetic expression, both proper subexpressions terminate uniquely with integer values by the induction hypotheses; mathematical integer arithmetic is total, deterministic and closed. For equality, the hypotheses give two unique values in the same domain and semantic equality returns one Boolean. For a conditional, the guard terminates with exactly one Boolean; the selected proper subexpression terminates uniquely with the common branch type by induction. These cases exhaust the grammar. Purity follows from the rules, which only inspect the supplied environment and construct values.
 ])
 
-This argument uses mathematical integers, not unchecked machine arithmetic. An implementation using checked fixed-width integers may fail on an out-of-range result. It must either admit only operations proved total on its chosen domain, represent failure explicitly in a suitable result-valued domain, or reject the failed private attempt without publication. A machine exception is not an ordinary value covered by @lem:expression-safety. The expression fragment has no recursion, general iteration, hidden state, memory or effect operations.
+The proof uses mathematical integers, not unchecked machine arithmetic. Fixed-width arithmetic may reject an out-of-range result. An implementation must admit operations proved total on its domain, represent failure as an explicit typed result, or reject the failed private attempt without publication. Machine exceptions are outside @lem:expression-safety. The expression fragment has no recursion, general iteration, hidden state or effects.
 
 == C.2 Embedding in the finite DOC kernel
 
@@ -1301,10 +1299,10 @@ The finite input-dependent generation construction in @sec:dynamic-generation al
 
 For that admitted snapshot, elaborate into typed element facts obtained from that snapshot, distinct fresh internal member-result identities indexed by position, one local definition per member using the element and fixed premises, and a pure total collector reading member results in index order. The element facts are not independent environmental inputs: admission binds them to the corresponding elements of the declared boundary collection. Equivalently, for a fixed extent use a sequence domain of exactly that length and total element projections from the boundary collection. A zero-length family has a collector with no member premises and returns the empty sequence. Member evaluation is total by @lem:expression-safety, and the collector yields precisely the pointwise result, independent of evaluation order. The elaboration is finite and acyclic and has the same boundary value as the pointwise transformation. In the fixed-length projection representation this is boundary equivalence for every typed boundary tuple of that length, as required by @thm:expansion. For the admitted snapshot representation, agreement is conditional on the bound element facts and follows from @thm:generated-version and @thm:finite-stabilization. Neither argument identifies a fixed graph with all possible collection lengths.
 
-When the input changes, a new candidate is constructed from the settled snapshot according to @def:dynamic-generation. Fresh member identities are unique within a version; reuse across versions requires the full compatibility contract of @def:graph-commit, not equality of indices alone. No arbitrary graph-generating recursion, persistent per-member caching, unbounded storage, or general effect semantics follows. Recurrence, graph replacement, physical placement and external effects remain the separately stated extensions and realization contracts of the model.
+When input changes, a new candidate follows @def:dynamic-generation. Fresh member identities must be unique within a version; reuse between versions requires @def:graph-commit, not just equal indices. The construction does not guarantee arbitrary recursive generation, per-member caching, unbounded storage or general effect semantics.
 
 
-#heading(level: 1, numbering: none, outlined: true)[Implementation and evidence]
+#heading(level: 1, numbering: none, outlined: true)[Source code]
 
 Source code: #link("https://github.com/everhush/DOC")[github.com/everhush/DOC].
 
