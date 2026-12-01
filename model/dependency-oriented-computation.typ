@@ -205,7 +205,7 @@ sum     = add(a, b)
 doubled = multiply(sum, 2)
 ```
 
-The dependencies form the graph in @fig:running-graph. Initially, `sum = 5` and `doubled = 10`. Suppose a single update changes `a := 4` and `b := 1` together. Only `sum` needs immediate reconsideration. Its new result is still $5$. If equality is established, `doubled = 10` remains correct without reevaluation. Otherwise, DOC may conservatively reevaluate `doubled` and still obtain the same result.
+The dependencies form the graph in @fig:running-graph. The running example illustrates how input changes can leave a downstream result unchanged; @fig:repair-example traces the initial evaluation and subsequent repair.
 
 #diagram(84pt, [
   #dnode(18pt, 8pt, [$a$ source], w: 90pt, fill: greenfill, stroke: green)
@@ -251,12 +251,13 @@ DOC separates the meaning of a program from how the runtime executes it. @tab:cl
   table(
   columns: (1.08fr, 2.35fr, 1.55fr),
   table.header([*Layer*], [*Contains*], [*Status*]),
-  [Finite core], [Typed dependency graph, retained values, active set, source updates, repair steps, observation], [Proved under stated assumptions; bounded execution tests],
-  [Versioned recurrence], [Successive epochs, carried values, finite requested prefixes, retention, divergence, universality], [Defined extension; bounded execution tests],
-  [Immutable graph versions], [$G_k arrow.r G_(k+1)$, stable names, semantic compatibility, private validation and atomic commit], [Defined extension; bounded native replacement checks],
-  [Safe realization], [Private evaluation, complete publication, protected reads and reclamation], [Required behavior; tested ownership and publication boundaries],
-  [Placed realization], [Resources, logical roles, transport, generations, join, drain, and bounded fail-stop reconstruction], [Conditional theorem; not a production multi-host guarantee],
+  [Finite core], [Typed dependency graph, retained values, active set, source updates, repair steps and observation; acyclic stabilization, unique stable values, complete-reevaluation agreement, schedule independence, sound cutoff and source-local repair], [Mathematical proof under stated assumptions; bounded native regression tests],
+  [Demand and versioned recurrence], [Ancestor-closed demand agrees with full evaluation; successive epochs, carried values, finite support for requested prefixes, retention, divergence and universality; unbounded demand supplies partial computation], [Defined extensions; proofs by restriction and induction; bounded native finite-prefix tests],
+  [Immutable graph versions], [$G_k arrow.r G_(k+1)$, stable names, semantic compatibility, private validation and atomic commit; agreement with from-scratch evaluation of a compatible candidate], [Conditional proposition under the compatibility contract; bounded native replacement checks],
+  [Safe realization], [Private evaluation, complete publication, storage, reconstruction, protected reads and reclamation preserve logical observations], [Conformance contracts and targeted runtime tests of ownership and publication boundaries, not unconditional theorems of the finite kernel],
+  [Placed realization], [Resources, logical roles, transport, generations, join, drain, and bounded fail-stop reconstruction preserve logical observations under the placed contract], [Conditional theorem and targeted runtime tests; not a production multi-host guarantee],
   [Application and runtime policies], [Fixed points, conflicts, replicas, partitions, retention and irreversible effects], [Must be explicit; not inferred from dependencies],
+  [Performance], [Sparse change can avoid work and coarse frontiers can use granted processors; overhead can dominate dense or fine-grained work], [Environment-specific empirical measurements with correctness oracles and negative controls],
 ),
   caption: [Claim and evidence map. The finite theorem, extensions, physical contracts, and implementation evidence are intentionally separated.],
 ) <tab:claim-map>
@@ -302,24 +303,7 @@ For a compiler or build system, the purity and totality conditions in @tab:assum
 
 = Core semantics <sec:core>
 
-This section defines the finite model used in the proofs of @sec:metatheory: program structure, valid values, initial evaluation, source updates and the repair rule. @tab:semantic-guide separates the core results from claims requiring further assumptions.
-
-#block[
-  #set text(size: 8.75pt)
-  #set table(inset: 3.6pt)
-  #figure(
-    table(
-    columns: (1.22fr, 1.65fr, 1.25fr),
-    table.header([*Layer*], [*Claim made here*], [*Evidence status*]),
-    [Finite logical kernel], [Acyclic stabilization, unique stable values, complete-reevaluation agreement, schedule independence, sound cutoff, and source-local repair.], [Mathematical proof; bounded native regression tests.],
-    [Demand and recurrence], [Ancestor-closed demand agrees with full evaluation; finite requested recurrence prefixes require finite support; unbounded demand supplies partial computation.], [Propositions by restriction and induction; native finite-prefix tests.],
-    [Graph evolution], [A compatible immutable replacement agrees with from-scratch evaluation of the candidate graph.], [Conditional proposition under the declared compatibility contract; targeted native tests.],
-    [Physical realization], [Publication, storage, reconstruction, placement, transport, recovery, and effects preserve logical observations.], [Conformance contracts and targeted runtime tests, not unconditional theorems of the finite kernel.],
-    [Performance], [Sparse change can avoid work and coarse frontiers can use granted processors; overhead can dominate dense or fine-grained work.], [Environment-specific empirical measurements with correctness oracles and negative controls.],
-  ),
-    caption: [Guide to the finite semantics and later evidence. Rows distinguish proved finite semantics from conditional extensions and empirical observations.],
-  ) <tab:semantic-guide>
-]
+This section defines the finite model used in the proofs of @sec:metatheory: program structure, valid values, initial evaluation, source updates and the repair rule. @tab:claim-map separates the core results from claims requiring further assumptions.
 
 The extensions, physical mechanisms and measurements are separate from the finite program $G$ and repair configuration $Q$.
 
@@ -420,14 +404,7 @@ A large local definition may hide opportunities for reuse or parallel execution.
 
 == Initial and later stabilization
 
-Consider:
-
-```text
-source a = 2
-source b = 3
-sum     = add(a, b)
-doubled = multiply(sum, 2)
-```
+Consider the running program in @fig:running-graph.
 
 === Initial stabilization
 
@@ -818,7 +795,7 @@ Determinism of the terminating generator fixes the graph and source environment 
 
 Generated versions reuse the finite repair rule rather than changing it during an episode. The construction does not discover arbitrary hidden dependencies or guarantee that every graph generator terminates. Native family and graph-replacement tests cover bounded cases, not unrestricted dynamic graph generation.
 
-= Execution contracts and limitations
+= Execution contracts and limitations <sec:execution-contracts>
 
 This section states what physical execution must preserve: who may publish a value, when it must remain available, and when it can be released. These requirements constrain implementations without adding instructions to the finite repair rule.
 
@@ -1166,7 +1143,7 @@ The measured advantages concern dependency-local repair, resource-independent au
 
 1. *Finite acyclic theorem.* The central theorem covers finite acyclic programs. Versioned recurrence supplies temporal repetition and ordinary partial computation; finite generated versions require a terminating admitted generator and a well-formed candidate. Same-epoch cyclic equations require separately stated order, convergence, and observation semantics.
 2. *Equality and function contracts.* Sound cutoff, total deterministic definitions, stable-name compatibility, and semantic keys are supplied by a compiler, builder, or application contract; the runtime cannot decide arbitrary function equivalence.
-3. *Policy-dependent physical behavior.* Placement, routing, replica authority, partition handling, retention, compaction, checkpoints, quotas, and irreversible-effect recovery are not determined by the logical kernel.
+3. *Policy-dependent physical behavior.* The execution contracts of @sec:execution-contracts leave physical and external-effect policies explicit. Retention, compaction, checkpoints and quotas are also not determined by the logical kernel.
 4. *No universal memory or performance bound.* Logically rooted recurrence or audit history may grow without bound. Direct or specialized incremental execution may outperform the generic runtime, especially for dense or fine-grained work.
 5. *Evidence limits.* The finite metatheory is not proof-assistant mechanized. Native testing is bounded. Physical measurements cover small local CPU counts and one selected accelerator; they do not establish many-core, multi-accelerator or multi-host scaling. Conditional transport and recovery contracts are not a claim of production distributed execution.
 
