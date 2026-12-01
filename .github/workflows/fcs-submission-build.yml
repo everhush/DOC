@@ -1,0 +1,33 @@
+name: FCS manuscript preparation
+on:
+  push:
+    branches: ['submission/fcs-2026']
+    paths: ['.github/workflows/fcs-submission-build.yml','submission/fcs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref_name == 'submission/fcs-2026'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retain exact source and official format resources
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p fcs-output
+          cp model/dependency-oriented-computation.typ model/references.bib fcs-output/
+          git rev-parse HEAD > fcs-output/source-sha.txt
+          curl -fL --retry 1 --connect-timeout 15 --max-time 60 'https://journal.hep.com.cn/hep/EN/file/download/?fileId=jc2M2kv2YD6BuioW6eNLGA%3D%3D&fileName=FCS+LaTeX+Template+2026%28Recommended%29.zip&type=file' -o fcs-output/fcs-template.zip || true
+          curl -fL --retry 1 --connect-timeout 15 --max-time 60 'https://media.springer.com/full/springer-instructions-for-authors-assets/pdf/11704_Instructions%20for%20Athours_2025.pdf' -o fcs-output/springer-author-instructions.pdf || true
+          if test -f fcs-output/fcs-template.zip; then unzip -t fcs-output/fcs-template.zip || mv fcs-output/fcs-template.zip fcs-output/template-download-invalid.bin; fi
+          if test -f fcs-output/springer-author-instructions.pdf; then file fcs-output/springer-author-instructions.pdf; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: fcs-source-and-template
+          path: fcs-output/
