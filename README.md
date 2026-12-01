@@ -1,11 +1,23 @@
 # DOC — Dependency-Oriented Computation
 
-DOC is a typed programming language and native compiler for computations whose inputs change over time. Declare values and their dependencies, and DOC determines what needs to be recomputed.
+DOC is a typed programming language and computational model with a native compiler. Programs declare typed states, their dependencies and how derived values are computed. A single dependency graph governs reactivity, incremental computation, result reuse and parallel execution.
 
-- **Incremental computation:** update inputs without rerunning unaffected work.
-- **Demand-driven evaluation:** request the results you need.
-- **Parallel execution:** independent work can run concurrently on the CPU or, for supported operations, the GPU.
-- **Native compilation:** compile DOC programs into standalone native CPU executables.
+## Features
+
+- **Implicit and autonomous parallelism:** DOC automatically identifies independent, ready computations and schedules them concurrently when available resources and workload granularity justify it. No explicit threads, locks, synchronization or parallel programming constructs are needed to express independent computation.
+- **Automatic heterogeneous execution:** In GPU-enabled builds with automatic backend selection, eligible independent work can execute simultaneously across CPUs and GPUs. The runtime chooses placement and execution granularity, subject to resource availability and operation support.
+- **Inherent reactivity and incremental computation:** Input changes automatically trigger repair of affected dependencies rather than restarting the program or requiring a separate notification graph.
+- **Persistent result reuse and equality cutoff:** Valid computed values are retained across updates. When sound equality establishes that a recomputed value is unchanged, propagation through that result stops.
+- **Demand-driven evaluation:** Request specific results and evaluate only the dependency region required to produce them.
+- **Schedule-independent determinism:** For finite acyclic graphs with pure, total, deterministic typed definitions and sound equality checks, every maximal legal repair schedule produces the same stable values as complete reevaluation.
+- **Input-dependent computational expansion:** Runtime input sizes determine how much independent work exists, without specifying a fixed worker or dispatch count in the program.
+- **Dynamic graph evolution:** Validated graph versions can replace their predecessors atomically, reusing compatible values and repairing changed dependencies.
+- **Versioned recurrence:** Iteration and recursive computation can be expressed through successive dependency-linked epochs rather than same-epoch cycles.
+- **Automatic memory lifetime management:** The runtime manages its owned values, protects active uses and reclaims unreachable storage without manual lifetime management of ordinary DOC values.
+- **Atomic publication and failure isolation:** Computation is evaluated privately and complete stable results are published together; failed reactive attempts retain the previous committed state. Irreversible external effects require explicit recovery policies.
+- **Native compilation:** Compile DOC programs into standalone native CPU executables, with compiler-generated WGSL kernels for supported GPU operations.
+
+The model exposes parallelism rather than promising that parallel execution is always faster. Distributed consensus and production multi-host scaling remain research and engineering work.
 
 ## Getting started
 
@@ -75,8 +87,6 @@ doc family.doc -o family --reactive
 ```text
 ys: [14,15,16]
 ```
-
-The input list determines the amount of independent work. The program does not need to specify a worker count or GPU dispatch size.
 
 CPU execution is the default. With a GPU-capable DOC installation and a compatible WebGPU provider, compile the same program for GPU execution:
 
