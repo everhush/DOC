@@ -35,9 +35,23 @@ jobs:
           done
           grep -E 'Pages:|File size:' model-output/*.info
           if grep -Ei 'undefined references|citation.*undefined|there were undefined' model-output/*.log; then exit 1; fi
-          for pdf in model-output/*.pdf; do
-            if grep -Eiq '(^|[^[:alnum:]_])(HVM2?|Bend)([^[:alnum:]_]|$)' "$pdf.txt"; then exit 1; fi
-          done
+          # External runtime comparisons are restricted to the CPU evaluation section.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          source = Path("model/dependency-oriented-computation.typ").read_text()
+          begin = "=== Comparative CPU evaluation\n"
+          end = "=== Physical CPU and GPU execution\n"
+          if source.count(begin) != 1 or source.count(end) != 1:
+              raise SystemExit("Missing or ambiguous CPU comparison boundaries")
+          before, rest = source.split(begin, 1)
+          comparison, after = rest.split(end, 1)
+          if re.search(r"\b(?:HVM2?|Bend)\b", before + after, re.I):
+              raise SystemExit("External runtime comparison outside CPU evaluation")
+          if "No cross-runtime GPU performance comparison is claimed." not in comparison:
+              raise SystemExit("Missing CPU-only comparison scope")
+          PY
       - name: Preflight page geometry and retain visual review images
         run: |
           set -euo pipefail
