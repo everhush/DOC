@@ -3,9 +3,9 @@
 // Uses only Typst standard-library features.
 
 #set document(
-  title: "Dependency-Oriented Computation: Model, Semantics and Realization",
+  title: "Dependency-Oriented Computation: A Persistent Graph Model for Incremental and Parallel Evaluation",
   author: "Rituraj Basak",
-  keywords: ("dependency-oriented computation", "incremental computation", "persistent dependency graphs", "reactive computation", "parallel evaluation", "dataflow", "recurrence", "runtime semantics"),
+  keywords: ("incremental computation", "persistent dependency graphs", "parallel evaluation", "heterogeneous execution", "operational semantics", "runtime systems"),
 )
 #set page(
   paper: "a4",
@@ -160,7 +160,7 @@
   #v(10mm)
   #text(size: 21.5pt, weight: "bold", fill: ink)[Dependency-Oriented Computation:]
   #linebreak()
-  #text(size: 18pt, weight: "bold", fill: ink)[Model, Semantics and Realization]
+  #text(size: 18pt, weight: "bold", fill: ink)[A Persistent Graph Model for Incremental and Parallel Evaluation]
   #v(18pt)
   #text(size: 11.5pt, weight: "semibold")[Rituraj Basak]
   #linebreak()
@@ -173,17 +173,11 @@
 #v(20pt)
 
 #abstract-box([
-*Dependency-Oriented Computation* (DOC) is a computational model for programs whose inputs change over time. A program declares typed states, the values they depend on, and how to compute them. The same dependency graph determines what may need recomputation and which computations can run independently.
-
-*Implicit, autonomous parallelism.* The programmer expresses dependencies rather than threads, synchronization or device assignments. DOC identifies independent computations that are ready to run, allowing the runtime to execute them concurrently across available resources, including CPUs and GPUs. Independence permits parallel execution but does not require it.
-
-Formally, a finite program is $G=(S,Delta)$ and its repair configuration is $Q=(nu,A)$, where $nu$ holds retained values and $A$ records results that may need recomputation. Each repair step selects one or more independent ready definitions, evaluates them from the same settled values, and publishes new results not proven equal to their retained values together. A sound equality test can stop propagation when a result remains unchanged.
-
-For finite acyclic graphs with pure, total, deterministic typed definitions, sound equality tests and a valid starting configuration, every maximal legal repair schedule terminates with the same result as complete reevaluation. Each definition is selected at most once per repair episode; updates from stable states affect only their dependency region. Recurrence, input-dependent graph generation and physical execution have separate contracts. Native measurements show workload-dependent acceleration, not universal speedup.
+Dependency-Oriented Computation (DOC) represents a long-lived program as a persistent typed dependency graph, a retained valuation and a transient set of repair obligations. The same frontier-subset transition handles initial evaluation and subsequent source changes, exposing independent work without programmer-specified scheduling. For finite acyclic graphs with pure, total, deterministic definitions, sound equality tests and a repair-admissible seed, every maximal legal repair schedule terminates at the unique result of complete reevaluation, selecting each derived definition at most once per episode. Demand restriction, versioned recurrence, graph replacement and physical execution are defined under separate contracts. A native implementation evaluates incremental and parallel workloads. Recorded experiments show 99.7% fewer derived evaluations for a sparse update and up to 15.03-fold warm acceleration over one central processing unit worker on a selected graphics processing unit workload, while inexpensive operations and device startup can make acceleration unprofitable. The results establish bounded local execution, not distributed scalability.
 ])
 
 #block(width: 100%, inset: (x: 2pt, y: 4pt))[
-  #text(size: 9.4pt)[#strong[Keywords:] dependency-oriented computation; autonomous parallelism; incremental computation; persistent dependency graphs; reactive computation; heterogeneous execution; recurrence; runtime semantics.]
+  #text(size: 9.4pt)[#strong[Keywords:] incremental computation, persistent dependency graphs, parallel evaluation, heterogeneous execution, operational semantics, runtime systems.]
 ]
 
 #pagebreak()
@@ -227,9 +221,11 @@ The theorem does not cover every practical concern. Real applications invoke fal
 
 == Scope and technical contribution
 
-Dependency graphs, incremental repair, demand, caching and parallel evaluation are established ideas. DOC combines them in a specific representation: a persistent graph $G=(S,Delta)$, retained values $nu$, and a temporary set $A$ of results to reconsider. One repair rule handles initial evaluation and later changes. The graph identifies independent work automatically, while a sound equality test can avoid unnecessary propagation.
+The contribution is a common operational representation for incremental repair and dependency-respecting parallel execution, rather than a new dependency-tracking technique. For one declared graph version, the persistent program and retained valuation are separated from the transient obligations. A ready frontier is derived from the active set, not from a second task graph. The finite theorem proves agreement with complete reevaluation, termination, at-most-once selection and schedule independence for every legal nonempty frontier-subset choice. It therefore permits sequential execution and concurrent evaluation without imposing a particular scheduler. The proof does not imply that other incremental systems lack these properties. Extensions for demand, finite generated versions and recurrence preserve or restrict this kernel under additional hypotheses.
 
-Related models organize dependencies differently. Self-adjusting computation tracks dependencies produced during execution; Adapton adds demand to an incremental computation graph; build-system models distinguish scheduling from rebuilding; differential and timely dataflow use logical versions or timestamps. @sec:related-work explains these differences without claiming that DOC invented dependency tracking or implicit parallelism.
+The implementation contribution is a local central processing unit (CPU) and supported physical graphics processing unit (GPU) realization of these obligations, including retained-state reuse and rollback of incomplete epochs. The evaluation separates reduced logical work, local parallel speedup, backend choice and observation agreement. It also includes negative results and a bounded CPU comparison with a different runtime. No theorem of optimal scheduling or empirical claim of distributed scalability is made.
+
+The distinctions from established and recent incremental and task-based systems are developed in @sec:related-work.
 
 == Semantic boundary
 
@@ -238,10 +234,6 @@ A local definition may contain arithmetic, pattern matching, a query, a vector k
 A large definition can be split into a finite dependency subgraph that returns the same result for every valid input. This can expose more opportunities for reuse and parallelism. Conversely, the runtime may combine several definitions when doing so preserves their logical observations.
 
 A computed list of files may determine how many analyses must run. The dynamic generation extension describes how such a settled value can determine the next valid dependency graph. This differs from discovering hidden dependencies in an arbitrary function.
-
-#block(width: 100%, inset: (x: 9pt, y: 7pt), fill: rgb("f7f9fb"), stroke: 0.55pt + luma(210), radius: 3pt, above: 0.7em, below: 0.75em)[
-  #text(size: 9.55pt)[#strong[Reading guide.] The next four sections explain the model, assumptions, repair rule and mathematical results. Later sections describe demand, recurrence, changing graphs, physical execution, validation and limitations. The appendices collect the formal rules and a concrete typed expression example.]
-]
 
 = How DOC works
 
@@ -365,7 +357,7 @@ If $Delta(d)=(P_d,f_d)$, then $d$ is locally satisfied when every component of $
 
 $ nu(d)=f_d(nu(P_d)). $ <eq:satisfaction>
 
-Thus expressions such as $f_d(nu(P_d))$ always mean application of $f_d$ to the ordered tuple in @eq:premise-valuation; no separate function $d(cases())$ is implied.
+Thus expressions such as $f_d(nu(P_d))$ always mean application of $f_d$ to the ordered tuple in @eq:premise-valuation.
 
 Local satisfaction uses the equality of the declared value domain. The cutoff test may fail to recognize equality but must never identify unequal values. A quotient or approximate domain must define its own equality explicitly; a hash or tolerance cannot change it implicitly.
 
@@ -683,6 +675,14 @@ DOC does not eliminate dependent types. Value-dependent invariants remain legiti
 
 A fixed finite acyclic graph describes a finite computation. To express loops and potentially unbounded computation, DOC uses successive logical epochs. Each finite epoch follows the same core repair rule.
 
+== Demand restriction
+
+#theorem([Demand-restriction agreement], [Let $T subset.eq S$ be a finite requested set and let $H_T$ be the ancestor-closed induced subprogram containing $T$, with every incoming boundary source materialized to the same fact as in the full program. Stabilizing $H_T$ yields exactly the restriction to $H_T$ of the unique stable valuation obtained by stabilizing the full program from those source facts.]) <thm:demand>
+
+#proof([
+Let $mu$ be the unique full-program stable valuation and let $mu_T$ be the unique stable valuation of $H_T$. Ancestor closure ensures that every premise of each retained derived definition is either retained in $H_T$ or supplied as a boundary source with the same value as in $mu$. Order the retained derived states topologically. The source and boundary cases agree by construction. If every premise of a retained derived state agrees with $mu$, determinism forces its conclusion to agree as well. Induction gives $mu_T=mu|_(H_T)$, including every requested state. Finite stabilization supplies existence and schedule independence on both graphs; demand restriction changes only the induced subprogram, not the transition rule.
+])
+
 == Versioned recurrence
 
 Let $q_t$ denote recurrent state at logical epoch $t$, and let a step transformation satisfying the standing local-definition assumptions define
@@ -692,12 +692,6 @@ $ q_(t+1)=T(q_t). $
 The dependency points from an earlier epoch to a later epoch, never from a state back to itself inside the same epoch. Every materialized finite prefix therefore remains acyclic.
 
 #definition([Versioned recurrence], [A recurrent DOC program is a finite acyclic graph template indexed by logical epochs, together with an initial epoch, a demand rule, and a typed partial carry function $K:S_(upright("src"))^E arrow.r S^E$. The meaning $K(s)=x$ is that source $s$ of epoch $t+1$ receives the value of state $x$ from epoch $t$. Thus each next-epoch source has at most one carry authority; its carried value must belong to the source domain. Every uncarried source receives an explicit epoch-local fact or declared fixed default. Demanding epoch $n$ instantiates and stabilizes only the finite prefix through $n$. An observation that continues demanding later epochs without reaching its stopping condition diverges.]) <def:recurrence>
-
-#theorem([Demand-restriction agreement], [Let $T subset.eq S$ be a finite requested set and let $H_T$ be the ancestor-closed induced subprogram containing $T$, with every incoming boundary source materialized to the same fact as in the full program. Stabilizing $H_T$ yields exactly the restriction to $H_T$ of the unique stable valuation obtained by stabilizing the full program from those source facts.]) <thm:demand>
-
-#proof([
-Let $mu$ be the unique full-program stable valuation and let $mu_T$ be the unique stable valuation of $H_T$. Ancestor closure ensures that every premise of each retained derived definition is either retained in $H_T$ or supplied as a boundary source with the same value as in $mu$. Order the retained derived states topologically. The source and boundary cases agree by construction. If every premise of a retained derived state agrees with $mu$, determinism forces its conclusion to agree as well. Induction gives $mu_T=mu|_(H_T)$, including every requested state. Finite stabilization supplies existence and schedule independence on both graphs; demand restriction changes only the induced subprogram, not the transition rule.
-])
 
 #theorem([Finite support of requested recurrence prefixes], [For a finite epoch template, total local definitions, a single typed carry authority for each carried next-epoch source, and explicit facts or fixed defaults for every uncarried source, every requested finite prefix $0, dots, n$ requires only finitely many template instances and finitely many finite-kernel transitions. If an absorbing halt state is reached, requesting later epochs may reuse that same terminal meaning without additional machine progress; alternatively demand may stop at halt.]) <thm:recurrence-prefix>
 
@@ -1080,6 +1074,30 @@ Other large dependency graphs exercise different work densities. The reduction g
 
 The large reduction and financial graph benefit substantially from parallel execution. Dense inexpensive work, small sorting updates and sparse repair offer limited speedup or expose scheduling overhead. The number of actual workers is not specified for these particular timings, so no worker-efficiency percentage is assigned.
 
+=== Comparative CPU evaluation
+
+A separate CPU-only comparison uses HVM2 2.0.22 and Bend 0.2.38 against native DOC on the same runner with two granted affinity threads and two workers. Both generate native code. The integrated prime-counting workload evaluates forty shifted intervals and checks the exact count 76,216. Fresh-process medians are 24,990.120 ms for HVM2 and 1,207.203 ms for automatic DOC, a measured ratio of 20.70. All three HVM2 executions and nine DOC executions across worker settings passed the exact-count check. Source generation and compilation are excluded from these times. This is a workload- and implementation-specific comparison, not an asymptotic or language-wide advantage.
+
+The recorded matrix contains 19 workload sizes and 198 successful processes (141 HVM2 and 57 DOC). Three repetitions per configuration were recorded. In that matrix the HVM2 median measures a fresh process, while the DOC median is process wall time amortized over repeated rounds. The arithmetic representations differ: HVM2 uses narrow integers and split arithmetic for exact modular and linear-congruential operations. Numerical checks use full vectors on smaller instances and all sorts, and two-limb checksums for larger instances and reductions. These do not constitute equal steady-state kernel timings or a controlled comparison of identical execution semantics. Peak resident memory is a per-process measure. DOC uses more resident memory on the smallest addition case shown, and negative scaling occurs in separate worker-count controls: the 262,144-member modular map records 82.696 ms with one DOC worker and 84.889 ms with two, a 0.974-fold speedup. The table gives representative recorded results, not newly reproduced experiments. No cross-runtime GPU performance comparison is claimed.
+
+#block[
+  #set text(size: 8.4pt)
+  #set table(inset: 3pt)
+  #figure(
+    table(
+      columns: (1.2fr, 1.15fr, 1fr, 1fr, 1.15fr, 1.15fr),
+      table.header([*Workload*], [*Size*], [*HVM2 ms*], [*DOC ms*], [*HVM2 KiB*], [*DOC KiB*]),
+    [Addition], [64], [6.143], [2.308], [2,484], [3,656],
+    [Addition], [4,194,304], [4761.746], [326.120], [2,476,984], [190,580],
+    [Polynomial], [65,536], [137.120], [8.323], [52,780], [6,252],
+    [Modular map], [262,144], [7548.504], [118.106], [3,948,416], [21,432],
+    [Sort], [65,536], [5340.957], [753.185], [2,609,718], [9,388],
+    [Reduction], [65,536], [86.112], [7.005], [36,148], [5,940],
+    ),
+    caption: [Representative CPU comparison: HVM2 fresh-process median and DOC amortized process time per round (ms), with peak resident memory in KiB. These are different timing boundaries.],
+  ) <tab:cpu-comparison>
+]
+
 === Physical CPU and GPU execution
 
 The physical experiment uses four available CPU workers and one selected NVIDIA Tesla T4. Addition and polynomial evaluation operate on runtime-sized integer families; the modular map performs 32 sequential modular steps within each independent member. Staged sorting and reduction use dependent stages of independent operations. Each configuration has three fresh processes. Warm epoch or epoch-sum medians include input ingress, evaluation and publication, but exclude initial rounds, device startup, independent numerical checking and separately measured host orchestration for staged algorithms. Automatic CPU uses available CPU workers; automatic backend can select eligible GPU work. A selected GPU does not imply that both device types execute every operation.
@@ -1153,9 +1171,15 @@ Dependency-oriented evaluation has several established lineages. Kahn process ne
 
 The closest comparison is self-adjusting computation. Acar's model represents computations with dynamic dependence graphs and uses change propagation to adjust them after external changes @acar2005. Parallel self-adjusting computation develops additional machinery and work/span analysis for parallel change propagation @anderson2021. Adapton combines incremental computation with demand and introduces a demanded computation graph plus an explicit observer boundary @hammer2014adapton. DOC makes a different representational choice: the graph of logical state identities and definitions is declared as the persistent program for one graph version, while the transient repair state is represented separately by $A$; the finite repair relation then acts only on dependency-minimal active definitions. This is a distinction in factorization and proof boundary, not a claim that change propagation, memoization, demand, or parallel dependency processing originated here. The conditional generation construction in @sec:dynamic-generation preserves that boundary: it builds a next finite version from a settled snapshot, rather than asserting a general algorithm for discovering an execution's implicit dependencies.
 
-Build systems provide another close comparison because they preserve results across repeated changes. *Build Systems à la Carte* factors build systems into tasks plus scheduling and rebuilding components and systematically compares static and dynamic dependency strategies @mokhov2018. DOC instead fixes a language-neutral state/definition representation for the finite theorem and derives its ready relation from the current active set. A build engine could implement DOC's finite kernel, but DOC does not replace build-specific questions such as dependency discovery, command execution, artifact hashing, or failure policy.
+Build systems provide another close comparison because they preserve results across repeated changes. *Build Systems à la Carte* factors build systems into tasks plus scheduling and rebuilding components and systematically compares static and dynamic dependency strategies @mokhov2020. DOC instead fixes a language-neutral state/definition representation for the finite theorem and derives its ready relation from the current active set. A build engine could implement DOC's finite kernel, but DOC does not replace build-specific questions such as dependency discovery, command execution, artifact hashing, or failure policy.
 
 Incremental dataflow systems occupy a richer iteration/distribution point in the design space. Differential dataflow associates state and updates with partially ordered logical versions and retains indexed differences to support incremental iterative computation @mcsherry2013. Naiad's timely dataflow is a distributed cyclic dataflow model with logical timestamps and progress coordination @murray2013. DOC deliberately does not place those mechanisms in its finite acyclic kernel; recurrence is expressed by forward-linked finite epochs, while placement and transport are realization contracts. This choice simplifies the finite theorem but gives up the native cyclic/timestamp semantics supplied by those dataflow systems.
+
+Recent work develops stronger incrementalization within particular computational representations. Incremental type-checking based on scope graphs derives reuse for name resolution and type-checking rather than requiring handwritten invalidation machinery @zwaan2022. DeCo develops a generic-data-type calculus for automatic incrementalization with a mechanized soundness argument @bohler2026. These are not interchangeable with DOC: its local definitions are opaque total transformations, so it repairs a selected definition as a unit, unless the compiler or programmer exposes a boundary-equivalent expansion. DOC proves schedule independence of repair over the declared state graph, not the correctness of a general automatic delta transformation. It has no mechanized proof or comparable type-checking evaluation.
+
+DBSP uses a stream language and incrementalization of its primitive operations to derive incremental view maintenance for rich query languages @budiu2025. DOC instead retains values of named states and may recompute a whole local definition, propagating an obligation only when the result is not proven equal. This is a different granularity and proof boundary; it does not establish equal asymptotic work or superior query throughput.
+
+Heterogeneous task runtimes provide a relevant systems comparison. Specx executes task graphs across CPU and GPU resources and integrates distributed communication into the graph @cardosi2025. DOC instead derives ready work from repair obligations in a persistent logical-state graph. A physical runtime can map that work to tasks, but the semantic rule is independent of placement. The present native experiments exercise local resources only; no comparison with Specx or demonstration of multi-host throughput is reported.
 
 @tab:related-comparison makes the technical comparison explicit. The “DOC distinction” column should be read as a representational difference relevant to the finite proofs, not as an assertion that another system cannot emulate the behavior.
 
@@ -1168,17 +1192,18 @@ Incremental dataflow systems occupy a richer iteration/distribution point in the
       table.header([*Approach*], [*Primary representation*], [*Repair / execution mechanism*], [*DOC distinction used here*]),
       [Self-adjusting computation @acar2005], [Dynamic dependence graph of an execution; dependence tracking is part of the self-adjusting mechanism.], [Change propagation adjusts computation and dependence structure after external change.], [One declared logical-state graph is fixed within a graph version; repair obligations are the separate set $A$, and the theorem ranges over frontier-subset schedules.],
       [Adapton @hammer2014adapton], [Demanded computation graph with explicit observer/inner-computation separation.], [Demand-driven incremental recomputation and reuse.], [Demand is a restriction of the same finite state graph; the proved whole-graph kernel does not require demand nodes or an observer calculus.],
-      [Build Systems à la Carte @mokhov2018], [Keys/tasks plus parameterized scheduler and rebuilder; dependencies may be obtained by different strategies.], [Build-specific scheduling/rebuilding decides which tasks execute and whether results are current.], [DOC fixes one state/definition semantics and one repair relation; command effects and dependency discovery remain outside the pure theorem.],
+      [Build Systems à la Carte @mokhov2020], [Keys/tasks plus parameterized scheduler and rebuilder; dependencies may be obtained by different strategies.], [Build-specific scheduling/rebuilding decides which tasks execute and whether results are current.], [DOC fixes one state/definition semantics and one repair relation; command effects and dependency discovery remain outside the pure theorem.],
       [Differential dataflow @mcsherry2013], [Collections of differences indexed by partially ordered logical versions.], [Incremental operators reuse updates across versions and nested iteration.], [Finite DOC has one retained valuation plus active set for the current epoch; recurrence is an additional forward-epoch construction rather than a partial-order timestamp algebra.],
       [Naiad / timely dataflow @murray2013], [Distributed cyclic dataflow with logical timestamps and progress tracking.], [Data-parallel cyclic execution with coordination based on timestamp progress.], [DOC's finite theorem is acyclic; transport, placement, and fail-stop reconstruction are separated as conditional realization contracts.],
+      [DeCo @bohler2026], [Typed generic data and change structures.], [Automatic incrementalization of functions.], [Opaque total local definitions repaired as units; expansion and frontier scheduling are separate.],
+      [DBSP @budiu2025], [Stream operations and delta programs.], [Automatic incremental view maintenance.], [Retained logical values and equality cutoff rather than a general delta query calculus.],
+      [Specx @cardosi2025], [Task graph and resource/communication dependencies.], [Heterogeneous task scheduling.], [Logical repair graph independent of task placement; local physical evidence only.],
     ),
     caption: [Focused comparison with the closest incremental and dataflow models. The table identifies which representation or repair boundary differs from DOC's finite kernel.],
   ) <tab:related-comparison>
 ]
 
-DOC's logical-availability contract specifies what must remain observable or reconstructible, while the reclamation strategy belongs to a conforming realization.
-
-DOC's defining combination is a declared persistent dependency graph, retained values, a temporary set of repair obligations, and a repair rule that identifies independent ready computations. The finite proof establishes what all legal maximal schedules have in common; the extensions and measurements have separate assumptions and limits. The experiments in @sec:validation test bounded behavior, not superiority over specialized incremental systems.
+The experiments in @sec:validation test bounded behavior and a workload-specific CPU comparison, not superiority over specialized incremental systems.
 
 = Conclusion
 
@@ -1364,7 +1389,7 @@ For each derived state, bind its ordered premise values to the formal variables 
 By @lem:expression-safety each well-typed local expression denotes a pure total deterministic transformation of its ordered premise tuple. These functions and the admitted graph satisfy @sec:assumptions. Apply @thm:finite-stabilization directly; no additional frontier rule or language-specific scheduler is required.
 ])
 
-For the running example in the core semantics, an integer source pair `a=2` and `b=3` supplies `add(a,b)` to a derived state `sum`. The expression `mul(sum,2)` defines `doubled` with the single premise `sum`. Initial stabilization yields `sum=5` and `doubled=10`. An atomic update to `a=4` and `b=1` re-evaluates `sum`; exact equality retains 5, so no new repair obligation reaches `doubled`. A later update to `b=2` changes `sum` to 6 and activates `doubled`, which becomes 12. This is the existing source-batch and frontier relation, not a new expression-level incremental reduction rule.
+The running example in @sec:core is an instance of this expression fragment. After the equal-sum update described there, a later update to `b=2` changes `sum` to 6 and activates `doubled`, which becomes 12. The existing source-batch and frontier relation suffices.
 
 == C.3 Conditional finite-family elaboration
 
@@ -1380,3 +1405,16 @@ When input changes, a new candidate follows @def:dynamic-generation. Fresh membe
 Source code: #link("https://github.com/everhush/DOC")[github.com/everhush/DOC].
 
 #bibliography("references.bib", title: [References], style: "ieee")
+
+#heading(level: 1, numbering: none)[Declarations]
+
+*Funding.* This research received no specific grant.
+
+*Competing interests.* The author declares no competing interests.
+
+*Author contributions.* Rituraj Basak is the sole author and is responsible for the research and manuscript.
+
+*Data availability.* The article reports the aggregate measurements used in its analysis. Implementation and benchmark programs are maintained in the DOC repository. Raw samples from earlier experiments are not deposited as a publicly available dataset.
+
+*AI assistance.* Generative AI tools assisted with drafting and editing the manuscript, software development and analysis of recorded computational evidence. The author is responsible for the final content, research claims and submission.
+
