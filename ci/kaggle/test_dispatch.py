@@ -126,7 +126,7 @@ class KaggleDispatchPolicy(unittest.TestCase):
                 env,owner=module.auth_environment("FAKE_TOKEN",Path(temp),"")
             self.assertEqual(owner,"testowner")
     def test_exact_sha_and_no_stale_parity(self):
-        fields={"repo":"rtu0/DOC","sha":"a"*40,"run_id":"123",
+        fields={"repo":"everhush/DOC","sha":"a"*40,"run_id":"123",
                 "attempt":"1","accelerator":"NvidiaTeslaT4"}
         with tempfile.TemporaryDirectory() as temp:
             folder=Path(temp)/"kernel"

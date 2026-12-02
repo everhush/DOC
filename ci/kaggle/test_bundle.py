@@ -37,7 +37,7 @@ class NativeGpuBundle(unittest.TestCase):
             checkout,artifacts=self.fixtures(td)
             sha="a"*40
             archive,digest,manifest=bundle.bundle_source(
-                "x0796666-ui/DOC",sha,"123",checkout,artifacts,
+                "everhush/DOC",sha,"123",checkout,artifacts,
                 Path(td)/"output")
             self.assertEqual(archive.name,"doc-gpu-bundle.bin")
             self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(),digest)
@@ -67,7 +67,7 @@ class NativeGpuBundle(unittest.TestCase):
             checkout,artifacts=self.fixtures(td)
             (artifacts/"rust/gpu-binaries/doc-rust-gpu").unlink()
             with self.assertRaisesRegex(RuntimeError,"binary missing"):
-                bundle.bundle_source("x0796666-ui/DOC","a"*40,
+                bundle.bundle_source("everhush/DOC","a"*40,
                                      "123",checkout,artifacts,Path(td)/"output")
 
     def test_only_exact_successful_ci_provides_native_artifacts(self):
@@ -76,15 +76,15 @@ class NativeGpuBundle(unittest.TestCase):
                 "id":456,"head_sha":"a"*40,"conclusion":"success",
                 "name":"DOC Rust Linux validation"}
             self.assertEqual(
-                bundle.find_native_run("x0796666-ui/DOC","FAKE","a"*40,456),
+                bundle.find_native_run("everhush/DOC","FAKE","a"*40,456),
                 "456")
             api.return_value["head_sha"]="b"*40
             with self.assertRaisesRegex(RuntimeError,"successful exact-SHA"):
-                bundle.find_native_run("x0796666-ui/DOC","FAKE","a"*40,456)
+                bundle.find_native_run("everhush/DOC","FAKE","a"*40,456)
             api.return_value["head_sha"]="a"*40
             api.return_value["conclusion"]="failure"
             with self.assertRaisesRegex(RuntimeError,"successful exact-SHA"):
-                bundle.find_native_run("x0796666-ui/DOC","FAKE","a"*40,456)
+                bundle.find_native_run("everhush/DOC","FAKE","a"*40,456)
 
     def test_private_dataset_metadata_ready_before_gpu_submission(self):
         class Completed:
