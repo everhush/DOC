@@ -1,6 +1,15 @@
-# DOC — Dependency-Oriented Computation
+# DOC: Dependency-Oriented Computation for reactive and parallel programs
 
-DOC is a typed programming language and computational model with a native compiler. Programs declare typed states, their dependencies and how derived values are computed. A single dependency graph governs reactivity, incremental computation, result reuse and parallel execution.
+DOC is an open source programming language and native compiler designed to make programs with changing inputs and parallel work easier to express. For example, update a dataset and compute only the affected results, or run independent calculations on available CPU and GPU resources. Programs declare typed states, their dependencies and how derived values are computed. A single dependency graph governs reactivity, incremental computation, result reuse and parallel execution.
+
+## What you can do
+
+- Write computations that automatically update when inputs change.
+- Express independent work without manually managing threads or locks.
+- Compile and run real native programs on Linux.
+- Explore research in programming languages, reactive systems and parallel computing.
+
+The current syntax requires explicit dependency declarations. Automatic dependency inference and broader distributed execution are research goals, not existing features.
 
 ## Features
 
@@ -14,14 +23,14 @@ DOC is a typed programming language and computational model with a native compil
 - **Dynamic graph evolution:** Validated graph versions can replace their predecessors atomically, reusing compatible values and repairing changed dependencies.
 - **Versioned recurrence:** Iteration and recursive computation can be expressed through successive dependency-linked epochs rather than same-epoch cycles.
 - **Automatic memory lifetime management:** The runtime manages its owned values, protects active uses and reclaims unreachable storage without manual lifetime management of ordinary DOC values.
-- **Atomic publication and failure isolation:** Computation is evaluated privately and complete stable results are published together; failed reactive attempts retain the previous committed state. Irreversible external effects require explicit recovery policies.
+- **Atomic publication and failure isolation:** Computation is evaluated privately and complete stable results are published together. Failed reactive attempts retain the previous committed state. Irreversible external effects require explicit recovery policies.
 - **Native compilation:** Compile DOC programs into standalone native CPU executables, with compiler-generated WGSL kernels for supported GPU operations.
 
 The model exposes parallelism rather than promising that parallel execution is always faster. Distributed consensus and production multi-host scaling remain research and engineering work.
 
 ## Getting started
 
-DOC currently targets Linux x86-64. Compilation requires Python 3 and a C toolchain. The source is available in this repository; a ready-to-install package is not yet published. See the [native build and installation guide](release/README.md#relocatable-native-installation-helper) for setting up the `doc` command.
+DOC currently targets Linux x86-64. Compilation requires Python 3 and a C toolchain. The source is available in this repository. A ready-to-install package is not yet published. See the [native build and installation guide](release/README.md#relocatable-native-installation-helper) for setting up the `doc` command.
 
 Create a file named `example.doc`:
 
@@ -109,4 +118,4 @@ Research and documentation are licensed under CC BY 4.0. Original software is ad
 
 ## GSoC 2027 prototype submissions
 
-Submit a pull request to the [`prototype-gsoc-2027` branch](https://github.com/everhush/DOC/tree/prototype-gsoc-2027/prototype), placing independent work under `PROTOTYPE/<GitHub username>/`. Submit one consolidated prototype covering the project scope. Start its PR title with `[PROTOTYPE]` (e.g. `[PROTOTYPE] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576680700529348618). Do not submit prototypes against the default development branch.
+Submit a pull request to the [`prototype-gsoc-2027` branch](https://github.com/everhush/DOC/tree/prototype-gsoc-2027/PROTOTYPE), placing independent work under `PROTOTYPE/<GitHub username>/`. Submit one consolidated prototype covering the project scope. Start its PR title with `[PROTOTYPE]` (e.g. `[PROTOTYPE] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576680700529348618). Do not submit prototypes against the default development branch.
