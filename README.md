@@ -1,15 +1,12 @@
 # DOC: Dependency-Oriented Computation for reactive and parallel programs
 
-DOC is an open source programming language and native compiler designed to make programs with changing inputs and parallel work easier to express. For example, update a dataset and compute only the affected results, or run independent calculations on available CPU and GPU resources. Programs declare typed states, their dependencies and how derived values are computed. A single dependency graph governs reactivity, incremental computation, result reuse and parallel execution.
+Write programs that describe what results depend on, rather than manually coordinating when each calculation runs. DOC is an open source typed programming language, computational model and native compiler. It automatically recomputes affected values when inputs change and can schedule independent work across available CPU and supported GPU resources.
 
-## What you can do
+## Why use DOC?
 
-- Write computations that automatically update when inputs change.
-- Express independent work without manually managing threads or locks.
-- Compile and run real native programs on Linux.
-- Explore research in programming languages, reactive systems and parallel computing.
+DOC is intended for developers and researchers exploring responsive applications, incremental computation and parallel workloads. The examples below show how to compile a simple program, update inputs and reuse earlier results. Automatic scheduling is not a guarantee that every workload becomes faster.
 
-The current syntax requires explicit dependency declarations. Automatic dependency inference and broader distributed execution are research goals, not existing features.
+[Read the language guide](docs/GENERAL-PURPOSE-PROGRAMS.md) · [Report an issue](https://github.com/everhush/DOC/issues)
 
 ## Features
 
