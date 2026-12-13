@@ -2,7 +2,7 @@
 
 **Current status:** Native source revision `dbead7725a12cadf1bcca0861f3f7dc1bd141c20` passed internal source, signed bootstrap, CPU and physical GPU qualification in [run 46127519049](https://github.com/everhush/DOC/actions/runs/46127519049). This is not a published product package. Earlier checkpoints below describe their own revisions, not outstanding gates for that tested revision.
 
-**Current model:** `model/dependency-oriented-computation.typ` is the canonical technical reference. Appendix C contains the finite typed expression instance. Exact source and measurement revisions are identified in `model/VALIDATION.md`. The qualification process below concerns native build and validation, not publication.
+The formal model and its build are maintained with the journal manuscript. This source package covers the native implementation. The implementation repository records the measurement method in `verification/NATIVE-VALIDATION.md`.
 
 This directory prepares a **development candidate**, not a public release. The candidate is exported into a clean directory from an exact Git commit. It excludes Rust/Goose evaluators, old CI, comparative investigations, historical evidence, generated policy headers, publisher class files pending permission review and the optional game distribution. The game has already been validated on development source; omission from this initial core candidate does not remove its release acceptance prerequisite.
 
