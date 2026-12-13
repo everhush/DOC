@@ -10,8 +10,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXACT = {
     "README.md", "LICENSE", "LICENSE-APACHE", "NOTICE", ".gitignore",
     "BACKEND-EXECUTION-CONTRACT.md",
-    "model/dependency-oriented-computation.typ", "model/references.bib",
-    "model/VALIDATION.md",
     "release/README.md", "release/rebuild_native.py", "release/verify_candidate.py", "release/test_install.py", "release/test_gpu_candidate.py", "release/physical_gpu.py", "release/install_native.py",
 }
 TESTS = {

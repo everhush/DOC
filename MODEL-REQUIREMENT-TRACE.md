@@ -1,6 +1,6 @@
 # Model requirement trace
 
-The normative source is [DOC — Model, Semantics and Realization](model/dependency-oriented-computation.typ). The native compiler and runtime are under `runtime-doc/`. The model defines the observable semantics; implementation tests exercise admitted profiles rather than redefine the model.
+The DOC model is maintained separately with the journal manuscript. This trace lists the observable requirements exercised by the [native compiler and runtime](runtime-doc/README.md).
 
 | Model area | Obligation | Scope |
 | --- | --- | --- |
@@ -14,6 +14,6 @@ The normative source is [DOC — Model, Semantics and Realization](model/depende
 | Placement | CPU/GPU assignment independent of logical graph; strict admission, private candidates, join before publication | Local CPU and physical GPU tested; not a guarantee of optimal scheduling or distributed realization |
 | Distributed recovery and effects | Generation-bound admission, surviving authority, progress conditions, explicit effect and conflict policy | Conditional realization contracts, not a production multi-host guarantee |
 
-The exact native validation and timing method are in [Native validation](model/VALIDATION.md). For the execution interface see [the backend contract](BACKEND-EXECUTION-CONTRACT.md).
+See the [native validation records](verification/NATIVE-VALIDATION.md) for timing methods. For the execution interface see [the backend contract](BACKEND-EXECUTION-CONTRACT.md).
 
 For new implementation changes, check the relevant definitions and hypotheses, positive and negative cases, exact source revision, observable results, and any unsupported profile. Do not infer full semantic conformance from a bounded test or performance measurement.

@@ -65,4 +65,4 @@ The candidate build now records the exact external WebGPU shared-library SHA-256
 
 **Consolidated scope at the time of this audit:** only `preprint-model/` was maintained; the prior calculus draft is retained in immutable history and its distinct authored material is incorporated into Appendix C. Existing citation, attribution, rights and publisher checks remain required.
 
-**Current model location:** `model/`. The historical scope and legal observations above remain records of their audited revisions, not requirements to maintain obsolete source or submission formats. No license terms are changed by the model reorganization.
+**Current model location:** The model has moved to the manuscript repository. The historical scope and legal observations above remain records of their audited revisions, not requirements to maintain obsolete source or submission formats. No license terms are changed by the model reorganization.
