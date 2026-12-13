@@ -1,6 +1,8 @@
 # DOC general-purpose source-program inventory and semantic baseline (Issue #10)
 
-**Target:** Current Rust-only DOC evaluator, Linux x86_64; optional strict WGSL/WebGPU pure-compute fragment. This is the **source-language baseline for the future Issue #11 compiler**, not an AOT implementation or a claim of all-purpose language completeness. The implementation and tests, not this document, are normative evidence.
+For the rules that every implementation must preserve, start with the [DOC model guide](model/README.md). For current native entry points, see the [independent implementation](../runtime-doc/README.md).
+
+**Scope of this inventory.** Issue #10 recorded the Rust evaluator on Linux x86_64 with an optional strict WGSL/WebGPU compute subset. The commands, support statements and gaps below describe that frozen reference profile.
 
 ## Existing runnable independent source families
 
