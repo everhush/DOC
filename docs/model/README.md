@@ -1,6 +1,8 @@
 # DOC model guide for implementers
 
-DOC maintains a graph of typed values. An input change can make a stored result stale. The graph tells the runtime which results to check, which checks can run together and where an unchanged result stops further work. The same rules apply to document processing, games and numerical programs.
+Dependency-Oriented Computation (DOC) is a general-purpose computing model. The DOC language and runtime implement it by maintaining a graph of typed values. An input change can make a stored result stale. The graph tells the runtime which results to check, which checks can run together and where an unchanged result stops further work. The same rules apply to document processing, games and numerical programs.
+
+The [six properties](../../README.md#six-properties-of-one-dependency-graph) have different requirements. Reactivity, reuse and implicit parallelism follow from the graph and update rule. Memory safety, distribution and elasticity depend on how the runtime protects values and manages resources.
 
 Start with [finite repair](repair.md) for any implementation. Read the extension rules for the features you support. The [runtime guarantees](execution.md) apply whenever an implementation stores, moves or publishes values.
 

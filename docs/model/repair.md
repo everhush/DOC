@@ -24,6 +24,22 @@ A configuration is **repair-admissible** exactly when every source has a typed v
 
 Initialize all sources from a complete typed environment. Set every derived value to `⊥` and activate every derived state, including constants. Initialization and later repair use the same loop.
 
+### An assertion for a debug build
+
+Let $D$ be the derived states, $P_d$ the ordered premises of $d$ and $f_d$ its function. After initialization, batch admission and each successful logical round, check the following on a small graph. The first check covers sources. The second covers inactive definitions.
+
+$$
+s \notin D \Rightarrow v(s) \ne \bot
+$$
+
+$$
+d \in D \setminus A \Rightarrow
+\left(\forall p \in P_d,\ v(p) \ne \bot\right)
+\land v(d) = f_d(v(P_d))
+$$
+
+Check premise availability before calling the function. Use semantic equality in this assertion. A conservative cutoff can return false for equal values, so it cannot serve as the test oracle. Recomputing every inactive definition here is a debugging technique and would defeat reuse in normal operation.
+
 ## One update
 
 Validate the entire batch as a finite partial function on sources. Reject unknown names, duplicate targets, derived targets and ill-typed assignments before installing anything. Resolve competing proposals by an explicit policy before forming the batch.
@@ -69,6 +85,14 @@ For **fixed deterministic cutoff tests** the following stronger checks apply to 
 3. Order members of `E` by reachability in the **original graph**. After completing a set `K`, the ready states are the minimal remaining members of `E`. A set is reachable precisely when it contains every predecessor in `E` of each of its members.
 4. At that prefix the valuation is `mu` on `K` and `v0` elsewhere. Pending work is `(A0 ∪ union(users(d) for d in K if publish(d))) ∖ K`. Compare both values and obligations when schedules meet at the same prefix set.
 5. Taking the entire frontier each time minimizes logical rounds. The minimum is the number of members in a longest chain of `E`, zero for empty work. Skipped nodes preserve order without adding a round of their own.
+
+For a small test graph, compute the round bound independently of the scheduler. Write $e \prec d$ when a nonempty path leads from $e$ to $d$ in the original graph. Assign each selected definition a rank in topological order.
+
+$$
+r(d) = 1 + \max\left(\{0\} \cup \{r(e) : e \in E,\ e \prec d\}\right)
+$$
+
+The largest rank is the expected number of full-frontier rounds. Use zero when $E$ is empty. This catches a scheduler that checks only direct active premises.
 
 For example, let `a = x mod 2`, `b = a + 1` and `c = b + y`. Change `(x,y)` from `(0,0)` to `(2,1)`. Initially `a` and `c` are active. Only `a` is ready. Exact cutoff leaves `a = 0`, skips `b` and then permits `c = 2`. An always-false test at `a` adds a round for `b` with the same final answer.
 

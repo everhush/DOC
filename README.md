@@ -1,29 +1,47 @@
-# DOC: Dependency-Oriented Computation for reactive and parallel programs
+# Dependency-Oriented Computation (DOC)
 
-Write programs that describe what results depend on, rather than manually coordinating when each calculation runs. DOC is an open source typed programming language, computational model and native compiler. It automatically recomputes affected values when inputs change and can schedule independent work across available CPU and supported GPU resources.
+**DOC is a general-purpose computing model.** You describe what each result depends on. When an input changes, the same graph tells the system what to check again, what it can reuse and what can run in parallel.
 
-## Why use DOC?
+This repository contains the open-source DOC programming language, native compiler and runtime that implement the model.
 
-DOC is intended for developers and researchers exploring responsive applications, incremental computation and parallel workloads. The examples below show how to compile a simple program, update inputs and reuse earlier results. Automatic scheduling is not a guarantee that every workload becomes faster.
+[Try an example](#getting-started) · [Explore the model](docs/model/README.md) · [Report an issue](https://github.com/everhush/DOC/issues)
 
-[Read the language guide](docs/GENERAL-PURPOSE-PROGRAMS.md) · [Report an issue](https://github.com/everhush/DOC/issues)
+## Why dependencies?
 
-## Features
+Imagine editing a document. You change two paragraphs, adding three words to one and removing three from the other. The editor can count the two paragraphs in parallel and reuse the counts for every untouched paragraph. The total stays the same, so a reading-time estimate based only on that total needs no update.
 
-- **Implicit and autonomous parallelism:** DOC automatically identifies independent, ready computations and schedules them concurrently when available resources and workload granularity justify it. No explicit threads, locks, synchronization or parallel programming constructs are needed to express independent computation.
-- **Automatic heterogeneous execution:** In GPU-enabled builds with automatic backend selection, eligible independent work can execute simultaneously across CPUs and GPUs. The runtime chooses placement and execution granularity, subject to resource availability and operation support.
-- **Inherent reactivity and incremental computation:** Input changes automatically trigger repair of affected dependencies rather than restarting the program or requiring a separate notification graph.
-- **Persistent result reuse and equality cutoff:** Valid computed values are retained across updates. When sound equality establishes that a recomputed value is unchanged, propagation through that result stops.
-- **Demand-driven evaluation:** Request specific results and evaluate only the dependency region required to produce them.
-- **Schedule-independent determinism:** For finite acyclic graphs with pure, total, deterministic typed definitions and sound equality checks, every maximal legal repair schedule produces the same stable values as complete reevaluation.
-- **Input-dependent computational expansion:** Runtime input sizes determine how much independent work exists, without specifying a fixed worker or dispatch count in the program.
-- **Dynamic graph evolution:** Validated graph versions can replace their predecessors atomically, reusing compatible values and repairing changed dependencies.
-- **Versioned recurrence:** Iteration and recursive computation can be expressed through successive dependency-linked epochs rather than same-epoch cycles.
-- **Automatic memory lifetime management:** The runtime manages its owned values, protects active uses and reclaims unreachable storage without manual lifetime management of ordinary DOC values.
-- **Atomic publication and failure isolation:** Computation is evaluated privately and complete stable results are published together. Failed reactive attempts retain the previous committed state. Irreversible external effects require explicit recovery policies.
-- **Native compilation:** Compile DOC programs into standalone native CPU executables, with compiler-generated WGSL kernels for supported GPU operations.
+You only had to specify how the paragraph counts, total and reading time depend on one another. You did not have to write a separate change handler, cache policy and thread schedule for each step.
 
-The model exposes parallelism rather than promising that parallel execution is always faster. Distributed consensus and production multi-host scaling remain research and engineering work.
+## Six properties of one dependency graph
+
+| Property | How the dependencies help |
+| --- | --- |
+| Reactivity | A changed input tells DOC which calculations to revisit. |
+| Result reuse | When DOC can establish that a result is unchanged, that path stops triggering work. Another changed input can still trigger the same downstream task. |
+| Implicit parallelism | Independent calculations can run together as soon as their inputs are ready. |
+| Memory safety | The runtime can track which values a task still needs and protect them while it runs. Readers keep a complete snapshot during an update. |
+| Distribution | If tasks run on different machines, the dependencies identify which values must reach each task. |
+| Elasticity | As resources join or leave, the runtime can move work while keeping the same application graph. |
+
+The first three follow from the update rule. The others require [runtime safeguards](docs/model/execution.md) for storage, communication and reassignment. The native implementation supports local CPU execution and eligible GPU work. The distributed tests cover limited scenarios. General multi-machine execution and automatic cluster scaling remain research goals.
+
+## What does the research show?
+
+Getting the same answer is only part of the question. Can a different schedule change **which calculations have to run**?
+
+For a finite graph without cycles, fix the starting state, input update and equality rules. If each calculation is pure, deterministic and always produces a value, and the equality checks are sound and deterministic, every valid schedule that finishes runs the same set of calculations. Each runs at most once during that update.
+
+There is also a guarantee partway through an update. Two schedules that have completed the same calculations agree on the values stored and the work still pending. Even a skipped calculation can impose an order on two others. Running all ready calculations together takes the fewest logical rounds. Actual speed depends on the cost of the work and the hardware.
+
+See the [worked example and scheduling rules](docs/model/repair.md#checks-for-a-scheduler) and [native validation records](verification/NATIVE-VALIDATION.md).
+
+## What you can run today
+
+- Request a specific output and evaluate just the part of the graph it needs.
+- Apply a calculation to a collection whose size is known only at runtime.
+- Carry values from one step to the next for loops and stateful programs.
+- Compile native CPU programs and use generated WGSL kernels for supported GPU operations.
+- Use the native host to switch between precompiled graph versions. If an update fails, the previous committed result remains available.
 
 ## Getting started
 
@@ -105,7 +123,8 @@ Use `--backend=auto` for automatic CPU/GPU placement in a GPU-enabled build, or 
 
 ## Learn more
 
-- [DOC language and general-purpose programs](docs/GENERAL-PURPOSE-PROGRAMS.md)
+- [DOC model and implementation guide](docs/model/README.md)
+- [Language examples from the Rust reference](docs/GENERAL-PURPOSE-PROGRAMS.md)
 - [Computation requirements and implementation scope](MODEL-REQUIREMENT-TRACE.md)
 - [Report an issue](https://github.com/everhush/DOC/issues)
 
