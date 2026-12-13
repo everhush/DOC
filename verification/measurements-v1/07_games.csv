@@ -1,0 +1,11 @@
+measurement,game_2d,game_3d
+Verified replay epochs,16,17
+GPU-computed logical members,876,878
+Concurrent CPU/GPU frontiers,5,5
+Physical compute dispatches,11,11
+CPU replay (ms),7.086,7.655
+Automatic replay (ms),492.304,432.970
+Device opening (ms),383.996,333.876
+Warm dispatch (ms),0.211,0.220
+CPU/GPU replay agreement,Pass,Pass
+Failed-epoch rollback,Pass,Pass

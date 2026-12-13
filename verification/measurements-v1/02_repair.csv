@@ -1,0 +1,7 @@
+changed_inputs,derived_evaluations,fewer_evaluations_percent
+Initial evaluation,4095,Baseline
+1,12,99.7
+8,23,99.4
+64,132,96.8
+512,1007,75.4
+2048,4038,1.4

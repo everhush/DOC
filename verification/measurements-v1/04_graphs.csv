@@ -1,0 +1,7 @@
+workload,serial_ms,automatic_cpu_ms,speedup
+Cold reduction,3530.710,912.320,3.870
+"Reduction: 2,048 changes",3511.245,888.667,3.951
+"Financial: 1,024 changes",84.335,25.720,3.279
+Dense inexpensive work,72.046,69.012,1.044
+Sorting: 512 changes,5.012,5.200,0.964
+Reduction: one change,1.916,1.927,0.994

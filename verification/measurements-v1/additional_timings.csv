@@ -1,0 +1,6 @@
+workload,run,baseline,comparison,baseline_median_ms,comparison_median_ms
+Prime,two-worker host,one worker,two workers,2083.876,1196.414
+Prime,two-worker host,one worker,automatic CPU,2083.876,1196.991
+Modular map (262144),A,one worker,automatic backend,123.54715,8.98091
+Modular map (262144),B,one worker,automatic backend,102.50870,7.74803
+Sort (65536),B,one worker,automatic backend,932.42641,405.17531
