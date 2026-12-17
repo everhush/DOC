@@ -2,7 +2,7 @@
 
 **DOC is a general-purpose computing model.** You describe what each result depends on. When an input changes, the same graph tells the system what to check again, what it can reuse and what can run in parallel.
 
-This repository contains the open-source DOC programming language, native compiler and runtime that implement the model.
+This repository contains the DOC programming language, native compiler and runtime for dependency-driven reactive and incremental computation.
 
 [Try an example](#getting-started) · [Explore the model](docs/model/README.md) · [Report an issue](https://github.com/everhush/DOC/issues)
 
@@ -11,6 +11,14 @@ This repository contains the open-source DOC programming language, native compil
 Imagine editing a document. You change two paragraphs, adding three words to one and removing three from the other. The editor can count the two paragraphs in parallel and reuse the counts for every untouched paragraph. The total stays the same, so a reading-time estimate based only on that total needs no update.
 
 You only had to specify how the paragraph counts, total and reading time depend on one another. You did not have to write a separate change handler, cache policy and thread schedule for each step.
+
+## Where dependency-oriented computation can help
+
+- Reactive applications and document processing that recalculate only affected results when inputs change.
+- Data transformation and numerical workloads that reuse unchanged intermediate results and run independent operations in parallel.
+- Simulations and stateful programs whose outputs depend on previous steps.
+
+These are general use cases for the computing model. The native implementation and research limitations are described below.
 
 ## Six properties of one dependency graph
 
