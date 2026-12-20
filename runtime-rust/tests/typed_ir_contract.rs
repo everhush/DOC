@@ -49,3 +49,17 @@ fn real_engine_ir_is_derived_from_DOC_graph_not_host_game_rules(){
     assert!(ir.contains("carry\t"));
     assert!(ir.contains("if("));
 }
+
+#[test]
+fn ir_v1_preserves_subtraction_when_premises_are_reordered() {
+    let graph = Graph::parse(concat!(
+        "source left: int = 7\n",
+        "source right: int = 2\n",
+        "derive forward: int (left,right) = sub(right,left)\n",
+        "derive reversed: int (right,left) = sub(right,left)\n",
+    ))
+    .unwrap();
+    let ir = emit_typed_ir_v1(&graph, &[]).unwrap();
+    assert!(ir.lines().any(|row| row == "derive\t2\tforward\tint\t0,1\tsub(arg(1),arg(0))"));
+    assert!(ir.lines().any(|row| row == "derive\t3\treversed\tint\t1,0\tsub(arg(0),arg(1))"));
+}
