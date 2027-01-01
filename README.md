@@ -1,6 +1,6 @@
 # Dependency-Oriented Computation (DOC)
 
-**DOC is a general-purpose computing model.** You describe what each result depends on. When an input changes, the same graph tells the system what to check again, what it can reuse and what can run in parallel.
+A general-purpose computing model that uses dependencies to determine what needs to be computed, reuse unchanged results and execute independent computations in parallel across CPUs and supported GPUs.
 
 This repository contains the DOC programming language, native compiler and runtime for dependency-driven reactive and incremental computation.
 
